@@ -1,0 +1,3651 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIMPEGURU - SD Negeri 033/XI Tanjung Muda</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    #app {
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+    }
+    .gradient-bg {
+      background: linear-gradient(135deg, #1e3a5f 0%, #0d2137 50%, #0a1929 100%);
+      min-height: 100%;
+    }
+    .card-glass {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      transition: all 0.3s ease;
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(37, 99, 235, 0.3);
+    }
+    .btn-success {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    }
+    .btn-success:hover {
+      background: linear-gradient(135deg, #059669 0%, #047857 100%);
+    }
+    .btn-danger {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    }
+    .btn-danger:hover {
+      background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+    }
+    .sidebar-item {
+      transition: all 0.2s ease;
+    }
+    .sidebar-item:hover, .sidebar-item.active {
+      background: rgba(37, 99, 235, 0.1);
+      border-left: 3px solid #2563eb;
+    }
+    .stat-card {
+      transition: all 0.3s ease;
+    }
+    .stat-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+    }
+    .table-row:hover {
+      background: #f8fafc;
+    }
+    .pulse-dot {
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .fade-in {
+      animation: fadeIn 0.5s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .modal-overlay {
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(4px);
+    }
+    .status-pending { background: #fef3c7; color: #92400e; }
+    .status-approved { background: #d1fae5; color: #065f46; }
+    .status-rejected { background: #fee2e2; color: #991b1b; }
+    .chart-bar {
+      transition: height 0.5s ease;
+    }
+    input[type="file"] {
+      cursor: pointer;
+    }
+    input[type="file"]::file-selector-button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-right: 10px;
+    }
+    input[type="file"]::file-selector-button:hover {
+      background: #1d4ed8;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="h-full bg-gray-50">
+  <div id="app" class="h-full w-full"></div>
+  <script>
+    // ==================== CONFIG & STATE ====================
+    const defaultConfig = {
+      app_title: 'SIMPEGURU',
+      school_name: 'SD Negeri 033/XI Tanjung Muda',
+      primary_color: '#1e3a5f',
+      accent_color: '#2563eb',
+      text_color: '#1f2937',
+      bg_color: '#f8fafc',
+      success_color: '#10b981'
+    };
+
+    let config = { ...defaultConfig };
+    let allData = [];
+    let currentUser = null;
+    let currentPage = 'login';
+    let currentSubPage = 'dashboard';
+    let isLoading = false;
+
+    // ==================== DATA HANDLER ====================
+    const dataHandler = {
+      onDataChanged(data) {
+        allData = data;
+        renderApp();
+      }
+    };
+
+    // ==================== HELPER FUNCTIONS ====================
+    function generateId() {
+      return 'id_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    }
+
+    function formatDate(dateStr) {
+      if (!dateStr) return '-';
+      const date = new Date(dateStr);
+      return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function formatTime(timeStr) {
+      return timeStr || '-';
+    }
+
+    function getCurrentDate() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function getCurrentTime() {
+      return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function getUsers() {
+      return allData.filter(d => d.type === 'user');
+    }
+
+    function getAbsensiHadir() {
+      return allData.filter(d => d.type === 'absensi_hadir');
+    }
+
+    function getAbsensiMengajar() {
+      return allData.filter(d => d.type === 'absensi_mengajar');
+    }
+
+    function showToast(message, type = 'success') {
+      const toast = document.createElement('div');
+      toast.className = `fixed top-4 right-4 px-6 py-3 rounded-lg text-white font-medium shadow-lg z-50 fade-in ${type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500'}`;
+      toast.textContent = message;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // ==================== AUTH FUNCTIONS ====================
+    async function handleLogin(email, password) {
+      isLoading = true;
+      renderApp();
+
+      const users = getUsers();
+      const user = users.find(u => u.email === email);
+
+      if (!user) {
+        // Check if admin default
+        if (email === 'admin@sd.belajar.id' && password === 'admin123') {
+          // Create default admin
+          const adminData = {
+            type: 'user',
+            user_id: generateId(),
+            nama: 'Hendra, S.Pd',
+            email: 'admin@sd.belajar.id',
+            password: 'admin123',
+            role: 'admin',
+            nip: '196505151988032001',
+            mapel: '-',
+            created_at: new Date().toISOString()
+          };
+          
+          const result = await window.dataSdk.create(adminData);
+          if (result.isOk) {
+            currentUser = adminData;
+            currentPage = 'admin';
+            currentSubPage = 'dashboard';
+            showToast('Selamat datang, Admin!');
+          }
+        } else if (email === 'guru@sd.belajar.id' && password === 'guru123') {
+          // Create default guru
+          const guruData = {
+            type: 'user',
+            user_id: generateId(),
+            nama: 'Budi Santoso',
+            email: 'guru@sd.belajar.id',
+            password: 'guru123',
+            role: 'guru',
+            nip: '199203152020011002',
+            mapel: 'Matematika',
+            created_at: new Date().toISOString()
+          };
+          
+          const result = await window.dataSdk.create(guruData);
+          if (result.isOk) {
+            currentUser = guruData;
+            currentPage = 'guru';
+            currentSubPage = 'dashboard';
+            showToast('Selamat datang, Guru!');
+          }
+        } else {
+          showToast('Email atau password salah!', 'error');
+        }
+      } else if (user.password === password) {
+        currentUser = user;
+        currentPage = user.role;
+        currentSubPage = 'dashboard';
+        showToast(`Selamat datang, ${user.nama}!`);
+      } else {
+        showToast('Password salah!', 'error');
+      }
+
+      isLoading = false;
+      renderApp();
+    }
+
+    function handleLogout() {
+      currentUser = null;
+      currentPage = 'login';
+      currentSubPage = 'dashboard';
+      showToast('Anda telah keluar');
+      renderApp();
+    }
+
+    // ==================== CRUD FUNCTIONS ====================
+    async function createUser(userData) {
+      if (allData.length >= 999) {
+        showToast('Batas maksimum data tercapai!', 'error');
+        return;
+      }
+
+      isLoading = true;
+      const statusEl = document.getElementById('user-form-status');
+      const submitBtn = document.getElementById('submit-user-btn');
+      
+      if (statusEl) statusEl.classList.remove('hidden');
+      if (submitBtn) submitBtn.disabled = true;
+
+      const result = await window.dataSdk.create({
+        type: 'user',
+        user_id: generateId(),
+        ...userData,
+        created_at: new Date().toISOString()
+      });
+
+      if (result.isOk) {
+        showToast('Pengguna berhasil ditambahkan!');
+        setTimeout(() => {
+          document.getElementById('user-modal').classList.add('hidden');
+          document.getElementById('user-form').reset();
+          if (statusEl) statusEl.classList.add('hidden');
+          if (submitBtn) submitBtn.disabled = false;
+          renderApp();
+        }, 1000);
+      } else {
+        showToast('Gagal menambahkan pengguna', 'error');
+        if (statusEl) statusEl.classList.add('hidden');
+        if (submitBtn) submitBtn.disabled = false;
+      }
+
+      isLoading = false;
+    }
+
+    async function createAbsensiHadir(type, lat, lng) {
+      if (allData.length >= 999) {
+        showToast('Batas maksimum data tercapai!', 'error');
+        return;
+      }
+
+      const today = getCurrentDate();
+      const existingAbsensi = getAbsensiHadir().find(
+        a => a.user_id === currentUser.user_id && a.tanggal === today
+      );
+
+      isLoading = true;
+      renderApp();
+
+      if (type === 'masuk') {
+        if (existingAbsensi) {
+          showToast('Anda sudah absen masuk hari ini!', 'error');
+          isLoading = false;
+          renderApp();
+          return;
+        }
+
+        const result = await window.dataSdk.create({
+          type: 'absensi_hadir',
+          user_id: currentUser.user_id,
+          nama: currentUser.nama,
+          tanggal: today,
+          jam_masuk: getCurrentTime(),
+          jam_keluar: '',
+          lat_masuk: lat,
+          lng_masuk: lng,
+          lat_keluar: 0,
+          lng_keluar: 0,
+          created_at: new Date().toISOString()
+        });
+
+        if (result.isOk) {
+          showToast('Absen masuk berhasil!');
+        }
+      } else {
+        if (!existingAbsensi) {
+          showToast('Anda belum absen masuk!', 'error');
+          isLoading = false;
+          renderApp();
+          return;
+        }
+
+        if (existingAbsensi.jam_keluar) {
+          showToast('Anda sudah absen pulang!', 'error');
+          isLoading = false;
+          renderApp();
+          return;
+        }
+
+        const result = await window.dataSdk.update({
+          ...existingAbsensi,
+          jam_keluar: getCurrentTime(),
+          lat_keluar: lat,
+          lng_keluar: lng
+        });
+
+        if (result.isOk) {
+          showToast('Absen pulang berhasil!');
+        }
+      }
+
+      isLoading = false;
+    }
+
+    async function createAbsensiMengajar(data) {
+      if (allData.length >= 999) {
+        showToast('Batas maksimum data tercapai!', 'error');
+        return;
+      }
+
+      isLoading = true;
+      renderApp();
+
+      const result = await window.dataSdk.create({
+        type: 'absensi_mengajar',
+        user_id: currentUser.user_id,
+        nama: currentUser.nama,
+        tanggal: getCurrentDate(),
+        ...data,
+        lat_masuk: data.lat_masuk || 0,
+        lng_masuk: data.lng_masuk || 0,
+        status: 'Pending',
+        verified_by: '',
+        verified_at: '',
+        catatan: '',
+        created_at: new Date().toISOString()
+      });
+
+      if (result.isOk) {
+        showToast('Absensi mengajar berhasil disubmit!');
+      } else {
+        showToast('Gagal submit absensi', 'error');
+      }
+
+      isLoading = false;
+    }
+
+    async function verifyAbsensiMengajar(absensi, status, catatan = '') {
+      isLoading = true;
+      renderApp();
+
+      const result = await window.dataSdk.update({
+        ...absensi,
+        status: status,
+        verified_by: currentUser.nama,
+        verified_at: new Date().toISOString(),
+        catatan: catatan
+      });
+
+      if (result.isOk) {
+        showToast(`Absensi ${status === 'Disetujui' ? 'disetujui' : 'ditolak'}!`);
+      }
+
+      isLoading = false;
+    }
+
+    async function deleteRecord(record) {
+      isLoading = true;
+      renderApp();
+
+      const result = await window.dataSdk.delete(record);
+      if (result.isOk) {
+        showToast('Data berhasil dihapus!');
+      }
+
+      isLoading = false;
+    }
+
+    // ==================== RENDER FUNCTIONS ====================
+    function renderApp() {
+      const app = document.getElementById('app');
+      
+      if (currentPage === 'landing') {
+        app.innerHTML = renderLandingPage();
+      } else if (currentPage === 'login') {
+        app.innerHTML = renderLoginPage();
+      } else if (currentPage === 'admin') {
+        app.innerHTML = renderAdminDashboard();
+      } else if (currentPage === 'guru') {
+        app.innerHTML = renderGuruDashboard();
+      } else if (currentPage === 'kepsek') {
+        app.innerHTML = renderKepsekDashboard();
+      }
+
+      attachEventListeners();
+    }
+
+    function renderLandingPage() {
+      return `
+        <div class="h-full w-full gradient-bg overflow-y-auto">
+          <!-- Navigation Bar -->
+          <nav class="fixed top-0 left-0 right-0 bg-white/10 backdrop-blur-md z-50 border-b border-white/20">
+            <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-14 h-14 bg-white rounded-xl flex items-center justify-center shadow-lg relative overflow-hidden">
+                  <svg class="w-full h-full" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Background gradient -->
+                    <defs>
+                      <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#2563eb;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#1d4ed8;stop-opacity:1" />
+                      </linearGradient>
+                    </defs>
+                    <!-- Book base -->
+                    <rect x="20" y="30" width="60" height="50" rx="3" fill="url(#logoGrad)"/>
+                    <!-- Book pages -->
+                    <rect x="25" y="35" width="50" height="40" rx="2" fill="#e0e7ff"/>
+                    <!-- Teacher icon (person) -->
+                    <circle cx="50" cy="48" r="8" fill="#2563eb"/>
+                    <path d="M 38 70 Q 44 58 50 58 Q 56 58 62 70" fill="#2563eb" stroke="none"/>
+                    <!-- Checkmark overlay -->
+                    <path d="M 68 25 L 72 29 L 80 20" stroke="#10b981" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="text-white">
+                  <h2 class="font-bold text-lg">${config.app_title}</h2>
+                  <p class="text-xs text-blue-200">Sistem Monitoring Guru</p>
+                </div>
+              </div>
+              <button id="nav-login-btn" class="bg-white text-blue-600 px-6 py-2.5 rounded-xl font-semibold hover:shadow-xl transition-all hover:scale-105">
+                🔐 Login
+              </button>
+            </div>
+          </nav>
+
+          <!-- Hero Section -->
+          <section class="pt-32 pb-20 px-6">
+            <div class="max-w-7xl mx-auto">
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+                <div class="text-white fade-in">
+                  <h1 class="text-5xl md:text-6xl font-extrabold mb-6 leading-tight">
+                    Kelola Kinerja Guru<br/>
+                    <span class="text-blue-300">Lebih Mudah & Efisien</span>
+                  </h1>
+                  <p class="text-xl text-blue-100 mb-8 leading-relaxed">
+                    Platform digital komprehensif untuk memantau kehadiran, absensi mengajar, dan penilaian kinerja guru secara real-time dengan teknologi GPS dan upload dokumen.
+                  </p>
+                  <div class="flex gap-4">
+                    <button id="hero-login-btn" class="bg-white text-blue-600 px-8 py-4 rounded-xl font-bold text-lg hover:shadow-2xl transition-all hover:scale-105 flex items-center gap-2">
+                      🚀 Mulai Sekarang
+                    </button>
+                    <button id="hero-demo-btn" class="bg-blue-500/30 backdrop-blur-sm border-2 border-white/50 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-blue-500/50 transition-all">
+                      📺 Lihat Demo
+                    </button>
+                  </div>
+                </div>
+                
+                <div class="relative fade-in" style="animation-delay: 0.2s;">
+                  <!-- Large Logo Display -->
+                  <div class="bg-white/10 backdrop-blur-md rounded-3xl p-8 border border-white/20 shadow-2xl mb-6">
+                    <div class="flex items-center justify-center mb-6">
+                      <div class="w-32 h-32 bg-white rounded-3xl flex items-center justify-center shadow-2xl">
+                        <svg class="w-full h-full p-4" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                          <defs>
+                            <linearGradient id="heroLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                              <stop offset="0%" style="stop-color:#2563eb;stop-opacity:1" />
+                              <stop offset="100%" style="stop-color:#1d4ed8;stop-opacity:1" />
+                            </linearGradient>
+                            <filter id="shadow">
+                              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.3"/>
+                            </filter>
+                          </defs>
+                          <!-- Book base with shadow -->
+                          <rect x="20" y="30" width="60" height="50" rx="3" fill="url(#heroLogoGrad)" filter="url(#shadow)"/>
+                          <!-- Book pages -->
+                          <rect x="25" y="35" width="50" height="40" rx="2" fill="#e0e7ff"/>
+                          <!-- Page lines -->
+                          <line x1="30" y1="42" x2="70" y2="42" stroke="#cbd5e1" stroke-width="1"/>
+                          <line x1="30" y1="48" x2="70" y2="48" stroke="#cbd5e1" stroke-width="1"/>
+                          <line x1="30" y1="54" x2="65" y2="54" stroke="#cbd5e1" stroke-width="1"/>
+                          <!-- Teacher icon (person) -->
+                          <circle cx="50" cy="50" r="8" fill="#2563eb"/>
+                          <path d="M 38 70 Q 44 58 50 58 Q 56 58 62 70" fill="#2563eb" stroke="none"/>
+                          <!-- Checkmark overlay -->
+                          <circle cx="74" cy="24" r="10" fill="#10b981"/>
+                          <path d="M 69 24 L 72 27 L 79 20" stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                      <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl p-6 text-white">
+                        <div class="text-4xl mb-2">📊</div>
+                        <div class="text-3xl font-bold">85%</div>
+                        <div class="text-sm opacity-90">Kehadiran</div>
+                      </div>
+                      <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-2xl p-6 text-white">
+                        <div class="text-4xl mb-2">�����</div>
+                        <div class="text-3xl font-bold">120</div>
+                        <div class="text-sm opacity-90">Mengajar</div>
+                      </div>
+                      <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl p-6 text-white">
+                        <div class="text-4xl mb-2">👨‍🏫</div>
+                        <div class="text-3xl font-bold">24</div>
+                        <div class="text-sm opacity-90">Guru Aktif</div>
+                      </div>
+                      <div class="bg-gradient-to-br from-yellow-500 to-yellow-600 rounded-2xl p-6 text-white">
+                        <div class="text-4xl mb-2">⭐</div>
+                        <div class="text-3xl font-bold">4.8</div>
+                        <div class="text-sm opacity-90">Rating PKG</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Features Section -->
+          <section class="py-20 px-6 bg-white">
+            <div class="max-w-7xl mx-auto">
+              <div class="text-center mb-16">
+                <h2 class="text-4xl font-bold text-gray-800 mb-4">Fitur Lengkap & Canggih</h2>
+                <p class="text-xl text-gray-600">Semua yang Anda butuhkan untuk monitoring kinerja guru</p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <div class="stat-card bg-white rounded-2xl p-8 shadow-lg border border-gray-100">
+                  <div class="w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center text-3xl mb-4 shadow-lg">
+                    📍
+                  </div>
+                  <h3 class="text-xl font-bold text-gray-800 mb-3">Absensi GPS Real-Time</h3>
+                  <p class="text-gray-600 leading-relaxed">
+                    Sistem absensi kehadiran dengan teknologi GPS untuk memastikan guru hadir tepat lokasi dan waktu.
+                  </p>
+                </div>
+
+                <div class="stat-card bg-white rounded-2xl p-8 shadow-lg border border-gray-100">
+                  <div class="w-16 h-16 bg-gradient-to-br from-green-500 to-green-600 rounded-2xl flex items-center justify-center text-3xl mb-4 shadow-lg">
+                    📚
+                  </div>
+                  <h3 class="text-xl font-bold text-gray-800 mb-3">Absensi Mengajar + Bukti</h3>
+                  <p class="text-gray-600 leading-relaxed">
+                    Upload RPP dan dokumentasi foto kegiatan pembelajaran sebagai bukti pelaksanaan mengajar.
+                  </p>
+                </div>
+
+                <div class="stat-card bg-white rounded-2xl p-8 shadow-lg border border-gray-100">
+                  <div class="w-16 h-16 bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl flex items-center justify-center text-3xl mb-4 shadow-lg">
+                    ✅
+                  </div>
+                  <h3 class="text-xl font-bold text-gray-800 mb-3">Verifikasi Otomatis</h3>
+                  <p class="text-gray-600 leading-relaxed">
+                    Admin dan Kepala Sekolah dapat menyetujui atau menolak absensi mengajar dengan mudah.
+                  </p>
+                </div>
+
+                <div class="stat-card bg-white rounded-2xl p-8 shadow-lg border border-gray-100">
+                  <div class="w-16 h-16 bg-gradient-to-br from-yellow-500 to-yellow-600 rounded-2xl flex items-center justify-center text-3xl mb-4 shadow-lg">
+                    📝
+                  </div>
+                  <h3 class="text-xl font-bold text-gray-800 mb-3">PKG Digital</h3>
+                  <p class="text-gray-600 leading-relaxed">
+                    Penilaian Kinerja Guru berbasis kompetensi pedagogik, profesional, sosial, dan kepribadian.
+                  </p>
+                </div>
+
+                <div class="stat-card bg-white rounded-2xl p-8 shadow-lg border border-gray-100">
+                  <div class="w-16 h-16 bg-gradient-to-br from-red-500 to-red-600 rounded-2xl flex items-center justify-center text-3xl mb-4 shadow-lg">
+                    📄
+                  </div>
+                  <h3 class="text-xl font-bold text-gray-800 mb-3">Surat Tugas Otomatis</h3>
+                  <p class="text-gray-600 leading-relaxed">
+                    Generate surat tugas untuk kegiatan guru seperti pelatihan, workshop, dan tugas dinas.
+                  </p>
+                </div>
+
+                <div class="stat-card bg-white rounded-2xl p-8 shadow-lg border border-gray-100">
+                  <div class="w-16 h-16 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl flex items-center justify-center text-3xl mb-4 shadow-lg">
+                    📊
+                  </div>
+                  <h3 class="text-xl font-bold text-gray-800 mb-3">Laporan & Statistik</h3>
+                  <p class="text-gray-600 leading-relaxed">
+                    Dashboard analitik lengkap dengan grafik kehadiran, rekap bulanan, dan statistik kinerja.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- User Roles Section -->
+          <section class="py-20 px-6 gradient-bg">
+            <div class="max-w-7xl mx-auto">
+              <div class="text-center mb-16">
+                <h2 class="text-4xl font-bold text-white mb-4">Dirancang untuk Semua Peran</h2>
+                <p class="text-xl text-blue-200">Antarmuka khusus disesuaikan dengan kebutuhan setiap pengguna</p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="bg-white/10 backdrop-blur-md rounded-2xl p-8 border border-white/20 hover:bg-white/20 transition-all">
+                  <div class="text-6xl mb-4 text-center">👨‍🏫</div>
+                  <h3 class="text-2xl font-bold text-white text-center mb-4">Guru</h3>
+                  <ul class="space-y-3 text-blue-100">
+                    <li class="flex items-start gap-2">
+                      <span class="text-green-400 mt-1">✓</span>
+                      <span>Absen kehadiran dengan GPS</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                      <span class="text-green-400 mt-1">✓</span>
+                      <span>Submit absensi mengajar + upload</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                      <span class="text-green-400 mt-1">✓</span>
+                      <span>Lihat riwayat dan status verifikasi</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                      <span class="text-green-400 mt-1">✓</span>
+                      <span>Dashboard personal kinerja</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div class="bg-white/10 backdrop-blur-md rounded-2xl p-8 border border-white/20 hover:bg-white/20 transition-all">
+                  <div class="text-6xl mb-4 text-center">👔</div>
+                  <h3 class="text-2xl font-bold text-white text-center mb-4">Kepala Sekolah</h3>
+                  <ul class="space-y-3 text-blue-100">
+                    <li class="flex items-start gap-2">
+                      <span class="text-green-400 mt-1">✓</span>
+                      <span>Monitor kehadiran real-time</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                      <span class="text-green-400 mt-1">✓</span>
+                      <span>Verifikasi absensi mengajar</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                      <span class="text-green-400 mt-1">✓</span>
+                      <span>Rekap bulanan per guru</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                      <span class="text-green-400 mt-1">✓</span>
+                      <span>Laporan statistik lengkap</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div class="bg-white/10 backdrop-blur-md rounded-2xl p-8 border border-white/20 hover:bg-white/20 transition-all">
+                  <div class="text-6xl mb-4 text-center">���️</div>
+                  <h3 class="text-2xl font-bold text-white text-center mb-4">Admin</h3>
+                  <ul class="space-y-3 text-blue-100">
+                    <li class="flex items-start gap-2">
+                      <span class="text-green-400 mt-1">✓</span>
+                      <span>Kelola data pengguna guru</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                      <span class="text-green-400 mt-1">✓</span>
+                      <span>Verifikasi semua absensi</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                      <span class="text-green-400 mt-1">✓</span>
+                      <span>Generate surat tugas & SK</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                      <span class="text-green-400 mt-1">✓</span>
+                      <span>Akses penuh semua fitur</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- CTA Section -->
+          <section class="py-20 px-6 bg-gradient-to-r from-blue-600 to-blue-800">
+            <div class="max-w-4xl mx-auto text-center">
+              <h2 class="text-4xl md:text-5xl font-bold text-white mb-6">
+                Siap Meningkatkan Kualitas<br/>Monitoring Guru Anda?
+              </h2>
+              <p class="text-xl text-blue-100 mb-8">
+                Bergabunglah dengan sekolah-sekolah yang telah menggunakan SIMPEGURU untuk manajemen kinerja guru yang lebih baik.
+              </p>
+              <button id="cta-login-btn" class="bg-white text-blue-600 px-10 py-5 rounded-xl font-bold text-xl hover:shadow-2xl transition-all hover:scale-105 inline-flex items-center gap-3">
+                🚀 Mulai Gratis Sekarang
+              </button>
+            </div>
+          </section>
+
+          <!-- Footer -->
+          <footer class="py-12 px-6 bg-gray-900 text-white">
+            <div class="max-w-7xl mx-auto text-center">
+              <div class="flex items-center justify-center gap-3 mb-4">
+                <div class="w-12 h-12 bg-white rounded-xl flex items-center justify-center">
+                  <svg class="w-full h-full p-1" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <linearGradient id="footerLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#2563eb;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#1d4ed8;stop-opacity:1" />
+                      </linearGradient>
+                    </defs>
+                    <rect x="20" y="30" width="60" height="50" rx="3" fill="url(#footerLogoGrad)"/>
+                    <rect x="25" y="35" width="50" height="40" rx="2" fill="#e0e7ff"/>
+                    <circle cx="50" cy="48" r="8" fill="#2563eb"/>
+                    <path d="M 38 70 Q 44 58 50 58 Q 56 58 62 70" fill="#2563eb" stroke="none"/>
+                    <path d="M 68 25 L 72 29 L 80 20" stroke="#10b981" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <h3 class="font-bold text-xl">${config.app_title}</h3>
+              </div>
+              <p class="text-gray-400 mb-2">${config.school_name}</p>
+              <p class="text-gray-500 text-sm">
+                © 2024 SIMPEGURU. Sistem Pemantauan Kinerja Guru.
+              </p>
+            </div>
+          </footer>
+        </div>
+      `;
+    }
+
+    function renderLoginPage() {
+      return `
+        <div class="h-full w-full gradient-bg flex items-center justify-center p-4">
+          <div class="card-glass rounded-2xl shadow-2xl p-8 w-full max-w-md fade-in">
+            <div class="text-center mb-8">
+              <div class="w-24 h-24 bg-white rounded-2xl mx-auto mb-4 flex items-center justify-center shadow-lg p-3">
+                <svg class="w-full h-full" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="loginLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" style="stop-color:#2563eb;stop-opacity:1" />
+                      <stop offset="100%" style="stop-color:#1d4ed8;stop-opacity:1" />
+                    </linearGradient>
+                    <filter id="loginShadow">
+                      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.2"/>
+                    </filter>
+                  </defs>
+                  <!-- Book base -->
+                  <rect x="20" y="30" width="60" height="50" rx="3" fill="url(#loginLogoGrad)" filter="url(#loginShadow)"/>
+                  <!-- Book pages -->
+                  <rect x="25" y="35" width="50" height="40" rx="2" fill="#e0e7ff"/>
+                  <!-- Page lines for detail -->
+                  <line x1="30" y1="42" x2="70" y2="42" stroke="#cbd5e1" stroke-width="1"/>
+                  <line x1="30" y1="48" x2="70" y2="48" stroke="#cbd5e1" stroke-width="1"/>
+                  <line x1="30" y1="54" x2="65" y2="54" stroke="#cbd5e1" stroke-width="1"/>
+                  <!-- Teacher icon -->
+                  <circle cx="50" cy="50" r="8" fill="#2563eb"/>
+                  <path d="M 38 70 Q 44 58 50 58 Q 56 58 62 70" fill="#2563eb" stroke="none"/>
+                  <!-- Checkmark badge -->
+                  <circle cx="74" cy="24" r="10" fill="#10b981"/>
+                  <path d="M 69 24 L 72 27 L 79 20" stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <h1 class="text-2xl font-bold text-gray-800" id="app-title">${config.app_title}</h1>
+              <p class="text-gray-600 text-sm mt-1" id="school-name">${config.school_name}</p>
+              <p class="text-xs text-gray-500 mt-2">Sistem Pemantauan Kinerja Guru</p>
+            </div>
+
+            <form id="login-form" class="space-y-5">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                <input type="email" id="login-email" required
+                  class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
+                  placeholder="email@sekolah.id">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                <input type="password" id="login-password" required
+                  class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
+                  placeholder="••••••••">
+              </div>
+              <button type="submit" class="w-full btn-primary text-white py-3 rounded-xl font-semibold shadow-lg" ${isLoading ? 'disabled' : ''}>
+                ${isLoading ? '⏳ Memproses...' : '🔐 Masuk'}
+              </button>
+            </form>
+
+            <div class="mt-6 p-4 bg-blue-50 rounded-xl">
+              <p class="text-xs text-blue-800 font-medium mb-2">👤 Login Demo:</p>
+              <p class="text-xs text-blue-700">Admin: admin@sd.belajar.id / admin123</p>
+              <p class="text-xs text-blue-700">Guru: guru@sd.belajar.id / guru123</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSidebar(role) {
+      const menuItems = {
+        admin: [
+          { id: 'dashboard', icon: '📊', label: 'Dashboard' },
+          { id: 'diagram', icon: '📈', label: 'Diagram Statistik' },
+          { id: 'users', icon: '👥', label: 'Kelola Pengguna' },
+          { id: 'absensi-hadir', icon: '📋', label: 'Absensi Hadir' },
+          { id: 'absensi-mengajar', icon: '📚', label: 'Absensi Mengajar' },
+          { id: 'verifikasi', icon: '✅', label: 'Verifikasi' },
+          { id: 'pkg', icon: '📝', label: 'PKG' },
+          { id: 'surat', icon: '📄', label: 'Surat Tugas' },
+          { id: 'sk', icon: '📜', label: 'SK Mengajar' },
+          { id: 'dokumentasi', icon: '📖', label: 'Dokumentasi API' }
+        ],
+        guru: [
+          { id: 'dashboard', icon: '📊', label: 'Dashboard' },
+          { id: 'diagram', icon: '📈', label: 'Diagram Statistik' },
+          { id: 'absensi-hadir', icon: '📍', label: 'Absensi Kehadiran' },
+          { id: 'absensi-mengajar', icon: '📚', label: 'Absensi Mengajar' },
+          { id: 'riwayat', icon: '���', label: 'Riwayat Absensi' }
+        ],
+        kepsek: [
+          { id: 'dashboard', icon: '📊', label: 'Dashboard' },
+          { id: 'diagram', icon: '📈', label: 'Diagram Statistik' },
+          { id: 'daftar-guru', icon: '👥', label: 'Daftar Guru' },
+          { id: 'rekap', icon: '📋', label: 'Rekap Bulanan' },
+          { id: 'verifikasi', icon: '✅', label: 'Verifikasi' },
+          { id: 'laporan', icon: '📄', label: 'Laporan' }
+        ]
+      };
+
+      const items = menuItems[role] || [];
+
+      return `
+        <aside class="w-64 bg-white shadow-xl h-full flex flex-col">
+          <div class="p-5 border-b">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 bg-white border-2 border-blue-200 rounded-xl flex items-center justify-center p-1.5">
+                <svg class="w-full h-full" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="sidebarLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" style="stop-color:#2563eb;stop-opacity:1" />
+                      <stop offset="100%" style="stop-color:#1d4ed8;stop-opacity:1" />
+                    </linearGradient>
+                  </defs>
+                  <rect x="20" y="30" width="60" height="50" rx="3" fill="url(#sidebarLogoGrad)"/>
+                  <rect x="25" y="35" width="50" height="40" rx="2" fill="#e0e7ff"/>
+                  <circle cx="50" cy="48" r="8" fill="#2563eb"/>
+                  <path d="M 38 70 Q 44 58 50 58 Q 56 58 62 70" fill="#2563eb" stroke="none"/>
+                  <path d="M 68 25 L 72 29 L 80 20" stroke="#10b981" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div>
+                <h2 class="font-bold text-gray-800">${config.app_title}</h2>
+                <p class="text-xs text-gray-500">${role.toUpperCase()}</p>
+              </div>
+            </div>
+          </div>
+          
+          <nav class="flex-1 py-4 overflow-y-auto">
+            ${items.map(item => `
+              <button class="sidebar-item w-full text-left px-5 py-3 flex items-center gap-3 text-gray-700 hover:text-blue-600 ${currentSubPage === item.id ? 'active bg-blue-50 text-blue-600 border-l-3 border-blue-600' : ''}"
+                data-page="${item.id}">
+                <span class="text-xl">${item.icon}</span>
+                <span class="font-medium">${item.label}</span>
+              </button>
+            `).join('')}
+          </nav>
+
+          <div class="p-4 border-t">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="relative">
+                <div class="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center text-lg overflow-hidden cursor-pointer upload-profile-pic" id="profile-pic-guru">
+                  <img id="profile-pic-img-guru" src="" alt="Profile" style="width: 100%; height: 100%; object-fit: cover; display: none;">
+                  <span id="profile-pic-initial-guru" class="text-gray-600 font-bold">${currentUser?.nama?.charAt(0) || '👤'}</span>
+                </div>
+                <div class="absolute -bottom-1 -right-1 w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center text-white text-xs">📷</div>
+                <input type="file" id="profile-file-input-guru" accept="image/*" style="display: none;">
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="font-medium text-gray-800 truncate">${currentUser?.nama || 'User'}</p>
+                <p class="text-xs text-gray-500 truncate">${currentUser?.email || ''}</p>
+              </div>
+            </div>
+            <button id="logout-btn" class="w-full py-2 text-red-600 hover:bg-red-50 rounded-lg font-medium transition">
+              🚪 Keluar
+            </button>
+          </div>
+        </aside>
+      `;
+    }
+
+    function renderAdminDashboard() {
+      const users = getUsers();
+      const absensiHadir = getAbsensiHadir();
+      const absensiMengajar = getAbsensiMengajar();
+      const pendingCount = absensiMengajar.filter(a => a.status === 'Pending').length;
+
+      let content = '';
+
+      if (currentSubPage === 'dashboard') {
+        content = `
+          <div class="fade-in">
+            <h1 class="text-2xl font-bold text-gray-800 mb-6">Dashboard Admin</h1>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              <div class="stat-card bg-white rounded-2xl p-6 shadow-lg border-l-4 border-blue-500">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <p class="text-gray-500 text-sm">Total Guru</p>
+                    <p class="text-3xl font-bold text-gray-800">${users.filter(u => u.role === 'guru').length}</p>
+                  </div>
+                  <div class="w-14 h-14 bg-blue-100 rounded-2xl flex items-center justify-center text-2xl">👨‍🏫</div>
+                </div>
+              </div>
+              
+              <div class="stat-card bg-white rounded-2xl p-6 shadow-lg border-l-4 border-green-500">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <p class="text-gray-500 text-sm">Hadir Hari Ini</p>
+                    <p class="text-3xl font-bold text-gray-800">${absensiHadir.filter(a => a.tanggal === getCurrentDate()).length}</p>
+                  </div>
+                  <div class="w-14 h-14 bg-green-100 rounded-2xl flex items-center justify-center text-2xl">✅</div>
+                </div>
+              </div>
+              
+              <div class="stat-card bg-white rounded-2xl p-6 shadow-lg border-l-4 border-yellow-500">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <p class="text-gray-500 text-sm">Pending Verifikasi</p>
+                    <p class="text-3xl font-bold text-gray-800">${pendingCount}</p>
+                  </div>
+                  <div class="w-14 h-14 bg-yellow-100 rounded-2xl flex items-center justify-center text-2xl">⏳</div>
+                </div>
+              </div>
+              
+              <div class="stat-card bg-white rounded-2xl p-6 shadow-lg border-l-4 border-purple-500">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <p class="text-gray-500 text-sm">Total Mengajar</p>
+                    <p class="text-3xl font-bold text-gray-800">${absensiMengajar.length}</p>
+                  </div>
+                  <div class="w-14 h-14 bg-purple-100 rounded-2xl flex items-center justify-center text-2xl">�����</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div class="bg-white rounded-2xl p-6 shadow-lg">
+                <h3 class="font-bold text-gray-800 mb-4">📋 Absensi Hadir Terbaru</h3>
+                <div class="space-y-3 max-h-64 overflow-y-auto">
+                  ${absensiHadir.slice(-5).reverse().map(a => `
+                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+                      <div>
+                        <p class="font-medium">${a.nama}</p>
+                        <p class="text-xs text-gray-500">${formatDate(a.tanggal)}</p>
+                      </div>
+                      <div class="text-right">
+                        <p class="text-green-600 font-medium">${a.jam_masuk}</p>
+                        <p class="text-xs text-gray-500">${a.jam_keluar || 'Belum pulang'}</p>
+                      </div>
+                    </div>
+                  `).join('') || '<p class="text-gray-500 text-center py-4">Belum ada data</p>'}
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl p-6 shadow-lg">
+                <h3 class="font-bold text-gray-800 mb-4">⏳ Menunggu Verifikasi</h3>
+                <div class="space-y-3 max-h-64 overflow-y-auto">
+                  ${absensiMengajar.filter(a => a.status === 'Pending').slice(-5).map(a => `
+                    <div class="flex items-center justify-between p-3 bg-yellow-50 rounded-xl">
+                      <div>
+                        <p class="font-medium">${a.nama}</p>
+                        <p class="text-xs text-gray-600">${a.kelas} - ${a.mapel}</p>
+                      </div>
+                      <span class="px-3 py-1 text-xs font-medium status-pending rounded-full">Pending</span>
+                    </div>
+                  `).join('') || '<p class="text-gray-500 text-center py-4">Tidak ada pending</p>'}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (currentSubPage === 'diagram') {
+        content = renderDiagramAdminPage();
+      } else if (currentSubPage === 'users') {
+        content = renderUserManagement();
+      } else if (currentSubPage === 'absensi-hadir') {
+        content = renderAbsensiHadirList();
+      } else if (currentSubPage === 'absensi-mengajar') {
+        content = renderAbsensiMengajarList();
+      } else if (currentSubPage === 'verifikasi') {
+        content = renderVerifikasiPage();
+      } else if (currentSubPage === 'pkg') {
+        content = renderPKGPage();
+      } else if (currentSubPage === 'surat') {
+        content = renderSuratTugasPage();
+      } else if (currentSubPage === 'sk') {
+        content = renderSKMengajarPage();
+      } else if (currentSubPage === 'dokumentasi') {
+        content = renderDokumentasiAPI();
+      }
+
+      return `
+        <div class="h-full w-full flex">
+          ${renderSidebar('admin')}
+          <main class="flex-1 p-6 overflow-y-auto bg-gray-50">
+            ${content}
+          </main>
+        </div>
+      `;
+    }
+
+    function renderGuruDashboard() {
+      const myAbsensiHadir = getAbsensiHadir().filter(a => a.user_id === currentUser.user_id);
+      const myAbsensiMengajar = getAbsensiMengajar().filter(a => a.user_id === currentUser.user_id);
+      const todayAbsensi = myAbsensiHadir.find(a => a.tanggal === getCurrentDate());
+
+      let content = '';
+
+      if (currentSubPage === 'dashboard') {
+        content = `
+          <div class="fade-in">
+            <h1 class="text-2xl font-bold text-gray-800 mb-6">Dashboard Guru</h1>
+            
+            <div class="bg-white rounded-2xl p-6 shadow-lg mb-6">
+              <div class="flex items-center gap-4">
+                <div class="w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-700 rounded-2xl flex items-center justify-center text-3xl text-white">
+                  ${currentUser.nama.charAt(0)}
+                </div>
+                <div>
+                  <h2 class="text-xl font-bold text-gray-800">${currentUser.nama}</h2>
+                  <p class="text-gray-600">NIP: ${currentUser.nip || '-'}</p>
+                  <p class="text-gray-600">Mapel: ${currentUser.mapel || '-'}</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+              <div class="stat-card bg-white rounded-2xl p-6 shadow-lg border-l-4 border-blue-500">
+                <p class="text-gray-500 text-sm">Total Kehadiran</p>
+                <p class="text-3xl font-bold text-gray-800">${myAbsensiHadir.length}</p>
+              </div>
+              <div class="stat-card bg-white rounded-2xl p-6 shadow-lg border-l-4 border-green-500">
+                <p class="text-gray-500 text-sm">Total Mengajar</p>
+                <p class="text-3xl font-bold text-gray-800">${myAbsensiMengajar.length}</p>
+              </div>
+              <div class="stat-card bg-white rounded-2xl p-6 shadow-lg border-l-4 border-yellow-500">
+                <p class="text-gray-500 text-sm">Disetujui</p>
+                <p class="text-3xl font-bold text-gray-800">${myAbsensiMengajar.filter(a => a.status === 'Disetujui').length}</p>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-6 shadow-lg">
+              <h3 class="font-bold text-gray-800 mb-4">📅 Status Hari Ini</h3>
+              <div class="grid grid-cols-2 gap-4">
+                <div class="p-4 rounded-xl ${todayAbsensi ? 'bg-green-50' : 'bg-gray-50'}">
+                  <p class="text-sm text-gray-600">Jam Masuk</p>
+                  <p class="text-2xl font-bold ${todayAbsensi?.jam_masuk ? 'text-green-600' : 'text-gray-400'}">
+                    ${todayAbsensi?.jam_masuk || '--:--'}
+                  </p>
+                </div>
+                <div class="p-4 rounded-xl ${todayAbsensi?.jam_keluar ? 'bg-green-50' : 'bg-gray-50'}">
+                  <p class="text-sm text-gray-600">Jam Pulang</p>
+                  <p class="text-2xl font-bold ${todayAbsensi?.jam_keluar ? 'text-green-600' : 'text-gray-400'}">
+                    ${todayAbsensi?.jam_keluar || '--:--'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (currentSubPage === 'diagram') {
+        content = renderDiagramGuruPage();
+      } else if (currentSubPage === 'absensi-hadir') {
+        content = renderAbsensiHadirForm();
+      } else if (currentSubPage === 'absensi-mengajar') {
+        content = renderAbsensiMengajarForm();
+      } else if (currentSubPage === 'riwayat') {
+        content = renderRiwayatGuru();
+      }
+
+      return `
+        <div class="h-full w-full flex">
+          ${renderSidebar('guru')}
+          <main class="flex-1 p-6 overflow-y-auto bg-gray-50">
+            ${content}
+          </main>
+        </div>
+      `;
+    }
+
+    function renderKepsekDashboard() {
+      const users = getUsers().filter(u => u.role === 'guru');
+      const absensiHadir = getAbsensiHadir();
+      const absensiMengajar = getAbsensiMengajar();
+      const pendingCount = absensiMengajar.filter(a => a.status === 'Pending').length;
+
+      let content = '';
+
+      if (currentSubPage === 'dashboard') {
+        content = `
+          <div class="fade-in">
+            <h1 class="text-2xl font-bold text-gray-800 mb-6">Dashboard Kepala Sekolah</h1>
+            
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+              <div class="stat-card bg-white rounded-2xl p-6 shadow-lg border-l-4 border-blue-500">
+                <p class="text-gray-500 text-sm">Total Guru</p>
+                <p class="text-3xl font-bold text-gray-800">${users.length}</p>
+              </div>
+              <div class="stat-card bg-white rounded-2xl p-6 shadow-lg border-l-4 border-green-500">
+                <p class="text-gray-500 text-sm">Hadir Bulan Ini</p>
+                <p class="text-3xl font-bold text-gray-800">${absensiHadir.filter(a => a.tanggal?.startsWith(getCurrentDate().substring(0, 7))).length}</p>
+              </div>
+              <div class="stat-card bg-white rounded-2xl p-6 shadow-lg border-l-4 border-purple-500">
+                <p class="text-gray-500 text-sm">Mengajar Bulan Ini</p>
+                <p class="text-3xl font-bold text-gray-800">${absensiMengajar.filter(a => a.tanggal?.startsWith(getCurrentDate().substring(0, 7))).length}</p>
+              </div>
+              <div class="stat-card bg-white rounded-2xl p-6 shadow-lg border-l-4 border-yellow-500">
+                <p class="text-gray-500 text-sm">Pending Verifikasi</p>
+                <p class="text-3xl font-bold text-gray-800">${pendingCount}</p>
+              </div>
+            </div>
+
+            <!-- Diagram Persentase -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+              <!-- Persentase Kehadiran -->
+              <div class="bg-white rounded-2xl p-6 shadow-lg">
+                <h3 class="font-bold text-gray-800 mb-6">📊 Persentase Kehadiran Guru</h3>
+                <div class="flex items-center justify-center">
+                  <div class="relative w-48 h-48">
+                    ${(() => {
+                      const totalGuru = users.length || 1;
+                      const hadirToday = absensiHadir.filter(a => a.tanggal === getCurrentDate()).length;
+                      const percentage = Math.round((hadirToday / totalGuru) * 100);
+                      const strokeDasharray = `${percentage * 2.51} 251`;
+                      
+                      return `
+                        <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                          <!-- Background circle -->
+                          <circle cx="50" cy="50" r="40" stroke="#e5e7eb" stroke-width="10" fill="none"/>
+                          <!-- Progress circle -->
+                          <circle cx="50" cy="50" r="40" stroke="url(#gradientKehadiran)" stroke-width="10" fill="none"
+                            stroke-dasharray="${strokeDasharray}" stroke-linecap="round"
+                            style="transition: stroke-dasharray 1s ease"/>
+                          <defs>
+                            <linearGradient id="gradientKehadiran" x1="0%" y1="0%" x2="100%" y2="100%">
+                              <stop offset="0%" style="stop-color:#10b981;stop-opacity:1" />
+                              <stop offset="100%" style="stop-color:#059669;stop-opacity:1" />
+                            </linearGradient>
+                          </defs>
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                          <span class="text-4xl font-bold text-gray-800">${percentage}%</span>
+                          <span class="text-sm text-gray-600">${hadirToday}/${totalGuru} Guru</span>
+                        </div>
+                      `;
+                    })()}
+                  </div>
+                </div>
+                <div class="mt-6 grid grid-cols-2 gap-4">
+                  <div class="bg-green-50 rounded-xl p-3 text-center">
+                    <p class="text-2xl font-bold text-green-600">${absensiHadir.filter(a => a.tanggal === getCurrentDate()).length}</p>
+                    <p class="text-xs text-green-700">Hadir Hari Ini</p>
+                  </div>
+                  <div class="bg-gray-50 rounded-xl p-3 text-center">
+                    <p class="text-2xl font-bold text-gray-600">${users.length - absensiHadir.filter(a => a.tanggal === getCurrentDate()).length}</p>
+                    <p class="text-xs text-gray-700">Belum Hadir</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Persentase Mengajar -->
+              <div class="bg-white rounded-2xl p-6 shadow-lg">
+                <h3 class="font-bold text-gray-800 mb-6">📚 Persentase Absensi Mengajar</h3>
+                <div class="flex items-center justify-center">
+                  <div class="relative w-48 h-48">
+                    ${(() => {
+                      const totalMengajar = absensiMengajar.length || 1;
+                      const disetujui = absensiMengajar.filter(a => a.status === 'Disetujui').length;
+                      const percentage = Math.round((disetujui / totalMengajar) * 100);
+                      const strokeDasharray = `${percentage * 2.51} 251`;
+                      
+                      return `
+                        <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                          <!-- Background circle -->
+                          <circle cx="50" cy="50" r="40" stroke="#e5e7eb" stroke-width="10" fill="none"/>
+                          <!-- Progress circle -->
+                          <circle cx="50" cy="50" r="40" stroke="url(#gradientMengajar)" stroke-width="10" fill="none"
+                            stroke-dasharray="${strokeDasharray}" stroke-linecap="round"
+                            style="transition: stroke-dasharray 1s ease"/>
+                          <defs>
+                            <linearGradient id="gradientMengajar" x1="0%" y1="0%" x2="100%" y2="100%">
+                              <stop offset="0%" style="stop-color:#2563eb;stop-opacity:1" />
+                              <stop offset="100%" style="stop-color:#1d4ed8;stop-opacity:1" />
+                            </linearGradient>
+                          </defs>
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                          <span class="text-4xl font-bold text-gray-800">${percentage}%</span>
+                          <span class="text-sm text-gray-600">${disetujui}/${totalMengajar}</span>
+                        </div>
+                      `;
+                    })()}
+                  </div>
+                </div>
+                <div class="mt-6 grid grid-cols-3 gap-2">
+                  <div class="bg-green-50 rounded-xl p-3 text-center">
+                    <p class="text-xl font-bold text-green-600">${absensiMengajar.filter(a => a.status === 'Disetujui').length}</p>
+                    <p class="text-xs text-green-700">Disetujui</p>
+                  </div>
+                  <div class="bg-yellow-50 rounded-xl p-3 text-center">
+                    <p class="text-xl font-bold text-yellow-600">${pendingCount}</p>
+                    <p class="text-xs text-yellow-700">Pending</p>
+                  </div>
+                  <div class="bg-red-50 rounded-xl p-3 text-center">
+                    <p class="text-xl font-bold text-red-600">${absensiMengajar.filter(a => a.status === 'Ditolak').length}</p>
+                    <p class="text-xs text-red-700">Ditolak</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-6 shadow-lg mb-6">
+              <h3 class="font-bold text-gray-800 mb-4">📊 Grafik Kehadiran Mingguan</h3>
+              <div class="flex items-end gap-4 h-48 px-4">
+                ${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((day, i) => {
+                  const height = Math.floor(Math.random() * 60 + 40);
+                  return `
+                    <div class="flex-1 flex flex-col items-center">
+                      <div class="chart-bar w-full bg-gradient-to-t from-blue-500 to-blue-400 rounded-t-lg" style="height: ${height}%"></div>
+                      <p class="text-xs mt-2 text-gray-600">${day}</p>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-6 shadow-lg">
+              <h3 class="font-bold text-gray-800 mb-4">👨‍🏫 Ringkasan Per Guru</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full">
+                  <thead>
+                    <tr class="text-left text-gray-600 border-b">
+                      <th class="pb-3 font-medium">Nama Guru</th>
+                      <th class="pb-3 font-medium">Hadir</th>
+                      <th class="pb-3 font-medium">Mengajar</th>
+                      <th class="pb-3 font-medium">Disetujui</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${users.map(u => {
+                      const hadir = absensiHadir.filter(a => a.user_id === u.user_id).length;
+                      const mengajar = absensiMengajar.filter(a => a.user_id === u.user_id).length;
+                      const disetujui = absensiMengajar.filter(a => a.user_id === u.user_id && a.status === 'Disetujui').length;
+                      return `
+                        <tr class="table-row border-b">
+                          <td class="py-3 font-medium">${u.nama}</td>
+                          <td class="py-3">${hadir}</td>
+                          <td class="py-3">${mengajar}</td>
+                          <td class="py-3">${disetujui}</td>
+                        </tr>
+                      `;
+                    }).join('') || '<tr><td colspan="4" class="py-4 text-center text-gray-500">Belum ada data guru</td></tr>'}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (currentSubPage === 'diagram') {
+        content = renderDiagramAdminPage();
+      } else if (currentSubPage === 'daftar-guru') {
+        content = renderDaftarGuruKepsek();
+      } else if (currentSubPage === 'rekap') {
+        content = renderRekapBulanan();
+      } else if (currentSubPage === 'verifikasi') {
+        content = renderVerifikasiPage();
+      } else if (currentSubPage === 'laporan') {
+        content = renderLaporanPage();
+      }
+
+      return `
+        <div class="h-full w-full flex">
+          ${renderSidebar('kepsek')}
+          <main class="flex-1 p-6 overflow-y-auto bg-gray-50">
+            ${content}
+          </main>
+        </div>
+      `;
+    }
+
+    function renderUserManagement() {
+      const users = getUsers();
+      
+      return `
+        <div class="fade-in">
+          <div class="flex justify-between items-center mb-6">
+            <h1 class="text-2xl font-bold text-gray-800">Kelola Pengguna</h1>
+            <button id="add-user-btn" class="btn-primary text-white px-6 py-3 rounded-xl font-medium flex items-center gap-2">
+              ��� Tambah Pengguna
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full">
+                <thead class="bg-gray-50">
+                  <tr>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Nama</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Email</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Role</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">NIP</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Mapel</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${users.map(u => `
+                    <tr class="table-row border-b">
+                      <td class="px-6 py-4 font-medium">${u.nama}</td>
+                      <td class="px-6 py-4 text-gray-600">${u.email}</td>
+                      <td class="px-6 py-4">
+                        <span class="px-3 py-1 rounded-full text-xs font-medium ${u.role === 'admin' ? 'bg-purple-100 text-purple-700' : u.role === 'kepsek' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'}">
+                          ${u.role.toUpperCase()}
+                        </span>
+                      </td>
+                      <td class="px-6 py-4 text-gray-600">${u.nip || '-'}</td>
+                      <td class="px-6 py-4 text-gray-600">${u.mapel || '-'}</td>
+                      <td class="px-6 py-4">
+                        <button class="delete-user-btn text-red-600 hover:text-red-800 font-medium" data-id="${u.__backendId}">🗑�� Hapus</button>
+                      </td>
+                    </tr>
+                  `).join('') || '<tr><td colspan="6" class="px-6 py-8 text-center text-gray-500">Belum ada pengguna</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal Tambah User -->
+        <div id="user-modal" class="hidden fixed inset-0 modal-overlay z-50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-4">
+            <h3 class="text-lg font-bold text-gray-800 mb-4">Tambah Pengguna</h3>
+            <form id="user-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">Nama</label>
+                <input type="text" id="user-nama" required class="w-full px-3 py-1.5 text-sm border rounded-lg focus:ring-2 focus:ring-blue-500">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">Email</label>
+                <input type="email" id="user-email" required class="w-full px-3 py-1.5 text-sm border rounded-lg focus:ring-2 focus:ring-blue-500">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">Password</label>
+                <input type="password" id="user-password" required class="w-full px-3 py-1.5 text-sm border rounded-lg focus:ring-2 focus:ring-blue-500">
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-medium text-gray-700 mb-1">Role</label>
+                  <select id="user-role" required class="w-full px-3 py-1.5 text-sm border rounded-lg focus:ring-2 focus:ring-blue-500">
+                    <option value="guru">Guru</option>
+                    <option value="kepsek">Kepsek</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-gray-700 mb-1">NIP</label>
+                  <input type="text" id="user-nip" class="w-full px-3 py-1.5 text-sm border rounded-lg focus:ring-2 focus:ring-blue-500">
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">Mapel</label>
+                <input type="text" id="user-mapel" class="w-full px-3 py-1.5 text-sm border rounded-lg focus:ring-2 focus:ring-blue-500">
+              </div>
+              <div id="user-form-status" class="hidden p-2 text-center text-sm text-blue-700 bg-blue-50 rounded-lg">
+                ⏳ Menyimpan data pengguna...
+              </div>
+              <div class="flex gap-2 pt-2">
+                <button type="button" id="close-user-modal" class="flex-1 py-1.5 text-sm border border-gray-300 rounded-lg font-medium hover:bg-gray-50">Batal</button>
+                <button type="submit" id="submit-user-btn" class="flex-1 btn-primary text-white py-1.5 text-sm rounded-lg font-medium">Simpan</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAbsensiHadirForm() {
+      const todayAbsensi = getAbsensiHadir().find(
+        a => a.user_id === currentUser.user_id && a.tanggal === getCurrentDate()
+      );
+
+      return `
+        <div class="fade-in max-w-2xl mx-auto">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">Absensi Kehadiran (GPS)</h1>
+          
+          <div class="bg-white rounded-2xl p-8 shadow-lg">
+            <div class="text-center mb-8">
+              <div class="w-24 h-24 bg-gradient-to-br from-blue-500 to-blue-700 rounded-full mx-auto mb-4 flex items-center justify-center">
+                <span class="text-4xl">📍</span>
+              </div>
+              <p class="text-gray-600">Tanggal: <span class="font-bold">${formatDate(getCurrentDate())}</span></p>
+              <p class="text-gray-600">Waktu: <span class="font-bold" id="current-time">${getCurrentTime()}</span></p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mb-6">
+              <div class="p-4 rounded-xl bg-gray-50">
+                <p class="text-sm text-gray-600 mb-1">Jam Masuk</p>
+                <p class="text-2xl font-bold ${todayAbsensi?.jam_masuk ? 'text-green-600' : 'text-gray-400'}">
+                  ${todayAbsensi?.jam_masuk || '--:--'}
+                </p>
+              </div>
+              <div class="p-4 rounded-xl bg-gray-50">
+                <p class="text-sm text-gray-600 mb-1">Jam Pulang</p>
+                <p class="text-2xl font-bold ${todayAbsensi?.jam_keluar ? 'text-green-600' : 'text-gray-400'}">
+                  ${todayAbsensi?.jam_keluar || '--:--'}
+                </p>
+              </div>
+            </div>
+
+            <div id="location-info" class="mb-6 p-4 bg-blue-50 rounded-xl text-center">
+              <p class="text-blue-700">📍 Lokasi akan terdeteksi otomatis saat absen</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <button id="btn-check-in" class="btn-success text-white py-4 rounded-xl font-semibold text-lg flex items-center justify-center gap-2 ${todayAbsensi?.jam_masuk ? 'opacity-50 cursor-not-allowed' : ''}" ${todayAbsensi?.jam_masuk ? 'disabled' : ''}>
+                ✅ Check-In Masuk
+              </button>
+              <button id="btn-check-out" class="btn-danger text-white py-4 rounded-xl font-semibold text-lg flex items-center justify-center gap-2 ${!todayAbsensi?.jam_masuk || todayAbsensi?.jam_keluar ? 'opacity-50 cursor-not-allowed' : ''}" ${!todayAbsensi?.jam_masuk || todayAbsensi?.jam_keluar ? 'disabled' : ''}>
+                🚪 Check-Out Pulang
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAbsensiMengajarForm() {
+      return `
+        <div class="fade-in max-w-2xl mx-auto">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">Absensi Mengajar + Upload Bukti</h1>
+          
+          <div class="bg-white rounded-2xl p-8 shadow-lg">
+            <form id="absensi-mengajar-form" class="space-y-6">
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-2">Kelas</label>
+                  <select id="am-kelas" required class="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-blue-500">
+                    <option value="">Pilih Kelas</option>
+                    <option value="1A">Kelas 1A</option>
+                    <option value="1B">Kelas 1B</option>
+                    <option value="2A">Kelas 2A</option>
+                    <option value="2B">Kelas 2B</option>
+                    <option value="3A">Kelas 3A</option>
+                    <option value="3B">Kelas 3B</option>
+                    <option value="4A">Kelas 4A</option>
+                    <option value="4B">Kelas 4B</option>
+                    <option value="5A">Kelas 5A</option>
+                    <option value="5B">Kelas 5B</option>
+                    <option value="6A">Kelas 6A</option>
+                    <option value="6B">Kelas 6B</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-2">Mata Pelajaran</label>
+                  <select id="am-mapel" required class="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-blue-500">
+                    <option value="">Pilih Mapel</option>
+                    <option value="Matematika">Matematika</option>
+                    <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+                    <option value="IPA">IPA</option>
+                    <option value="IPS">IPS</option>
+                    <option value="PKn">PKn</option>
+                    <option value="Agama">Agama</option>
+                    <option value="PJOK">PJOK</option>
+                    <option value="Seni Budaya">Seni Budaya</option>
+                    <option value="Bahasa Inggris">Bahasa Inggris</option>
+                    <option value="Tematik">Tematik</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Materi Pembelajaran</label>
+                <textarea id="am-materi" required rows="3" class="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-blue-500" placeholder="Jelaskan materi yang diajarkan..."></textarea>
+              </div>
+
+              <div class="bg-blue-50 rounded-xl p-4 border border-blue-200">
+                <h4 class="font-semibold text-blue-800 mb-3 flex items-center gap-2">
+                  <span class="text-xl">📍</span>
+                  Lokasi GPS Mengajar
+                </h4>
+                <div id="gps-location-mengajar" class="text-center py-3">
+                  <p class="text-blue-700">📍 Lokasi akan terdeteksi otomatis saat submit</p>
+                </div>
+                <input type="hidden" id="am-lat" value="">
+                <input type="hidden" id="am-lng" value="">
+              </div>
+
+              <div class="bg-yellow-50 rounded-xl p-4 border border-yellow-200">
+                <h4 class="font-semibold text-yellow-800 mb-3">📎 Upload Bukti Dukung</h4>
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">RPP (PDF/DOC/DOCX)</label>
+                    <input type="file" id="am-rpp" accept=".pdf,.doc,.docx" class="w-full">
+                    <p class="text-xs text-gray-500 mt-1">Upload Rencana Pelaksanaan Pembelajaran</p>
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Dokumentasi Kegiatan (JPG/PNG)</label>
+                    <input type="file" id="am-dokumentasi" accept=".jpg,.jpeg,.png" class="w-full">
+                    <p class="text-xs text-gray-500 mt-1">Upload foto kegiatan pembelajaran di kelas</p>
+                  </div>
+                </div>
+              </div>
+
+              <button type="submit" class="w-full btn-primary text-white py-4 rounded-xl font-semibold text-lg">
+                ��� Submit Absensi Mengajar
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderVerifikasiPage() {
+      const pendingAbsensi = getAbsensiMengajar().filter(a => a.status === 'Pending');
+
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">Verifikasi Absensi Mengajar</h1>
+          
+          <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+            ${pendingAbsensi.length === 0 ? `
+              <div class="p-12 text-center">
+                <span class="text-6xl mb-4 block">✅</span>
+                <p class="text-gray-600 text-lg">Tidak ada absensi yang menunggu verifikasi</p>
+              </div>
+            ` : `
+              <div class="divide-y">
+                ${pendingAbsensi.map(a => `
+                  <div class="p-6 hover:bg-gray-50 transition">
+                    <div class="flex items-start justify-between">
+                      <div class="flex-1">
+                        <div class="flex items-center gap-3 mb-2">
+                          <h3 class="font-bold text-gray-800">${a.nama}</h3>
+                          <span class="px-2 py-1 text-xs rounded-full status-pending">Pending</span>
+                        </div>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm text-gray-600 mb-3">
+                          <div><span class="text-gray-500">Tanggal:</span> ${formatDate(a.tanggal)}</div>
+                          <div><span class="text-gray-500">Kelas:</span> ${a.kelas}</div>
+                          <div><span class="text-gray-500">Mapel:</span> ${a.mapel}</div>
+                          <div><span class="text-gray-500">📍 GPS:</span> ${a.lat_masuk && a.lat_masuk !== 0 ? `${a.lat_masuk.toFixed(4)}, ${a.lng_masuk.toFixed(4)}` : '-'}</div>
+                        </div>
+                        <div class="bg-gray-50 rounded-lg p-3 mb-3">
+                          <p class="text-sm text-gray-700"><strong>Materi:</strong> ${a.materi}</p>
+                        </div>
+                        <div class="flex gap-4 text-sm">
+                          ${a.rpp_file ? `<span class="text-blue-600">📄 RPP: ${a.rpp_file}</span>` : '<span class="text-gray-400">���� RPP: Tidak ada</span>'}
+                          ${a.dokumentasi_file ? `<span class="text-green-600">📷 Foto: ${a.dokumentasi_file}</span>` : '<span class="text-gray-400">📷 Foto: Tidak ada</span>'}
+                        </div>
+                      </div>
+                      <div class="flex gap-2 ml-4">
+                        <button class="approve-btn btn-success text-white px-4 py-2 rounded-lg font-medium" data-id="${a.__backendId}">✅ Setujui</button>
+                        <button class="reject-btn btn-danger text-white px-4 py-2 rounded-lg font-medium" data-id="${a.__backendId}">❌ Tolak</button>
+                      </div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAbsensiHadirList() {
+      const absensiHadir = getAbsensiHadir();
+
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">Data Absensi Kehadiran</h1>
+          
+          <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full">
+                <thead class="bg-gray-50">
+                  <tr>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Nama</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Tanggal</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Jam Masuk</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Jam Keluar</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Lokasi Masuk</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${absensiHadir.map(a => `
+                    <tr class="table-row border-b">
+                      <td class="px-6 py-4 font-medium">${a.nama}</td>
+                      <td class="px-6 py-4">${formatDate(a.tanggal)}</td>
+                      <td class="px-6 py-4 text-green-600 font-medium">${a.jam_masuk || '-'}</td>
+                      <td class="px-6 py-4 text-red-600 font-medium">${a.jam_keluar || '-'}</td>
+                      <td class="px-6 py-4 text-xs text-gray-500">${a.lat_masuk ? `${a.lat_masuk.toFixed(4)}, ${a.lng_masuk.toFixed(4)}` : '-'}</td>
+                    </tr>
+                  `).join('') || '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">Belum ada data</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAbsensiMengajarList() {
+      const absensiMengajar = getAbsensiMengajar();
+
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">Data Absensi Mengajar</h1>
+          
+          <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full">
+                <thead class="bg-gray-50">
+                  <tr>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Nama</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Tanggal</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Kelas</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Mapel</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Lokasi GPS</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Status</th>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Bukti</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${absensiMengajar.map(a => `
+                    <tr class="table-row border-b">
+                      <td class="px-6 py-4 font-medium">${a.nama}</td>
+                      <td class="px-6 py-4">${formatDate(a.tanggal)}</td>
+                      <td class="px-6 py-4">${a.kelas}</td>
+                      <td class="px-6 py-4">${a.mapel}</td>
+                      <td class="px-6 py-4 text-xs text-gray-500">
+                        ${a.lat_masuk && a.lat_masuk !== 0 ? `📍 ${a.lat_masuk.toFixed(4)}, ${a.lng_masuk.toFixed(4)}` : '-'}
+                      </td>
+                      <td class="px-6 py-4">
+                        <span class="px-3 py-1 rounded-full text-xs font-medium ${a.status === 'Pending' ? 'status-pending' : a.status === 'Disetujui' ? 'status-approved' : 'status-rejected'}">
+                          ${a.status}
+                        </span>
+                      </td>
+                      <td class="px-6 py-4">
+                        ${a.rpp_file ? '📄' : ''} ${a.dokumentasi_file ? '📷' : ''}
+                        ${!a.rpp_file && !a.dokumentasi_file ? '-' : ''}
+                      </td>
+                    </tr>
+                  `).join('') || '<tr><td colspan="7" class="px-6 py-8 text-center text-gray-500">Belum ada data</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDiagramAdminPage() {
+      const users = getUsers().filter(u => u.role === 'guru');
+      const absensiHadir = getAbsensiHadir();
+      const absensiMengajar = getAbsensiMengajar();
+      
+      // Calculate statistics
+      const totalGuru = users.length || 1;
+      const hadirToday = absensiHadir.filter(a => a.tanggal === getCurrentDate()).length;
+      const percentageHadir = Math.round((hadirToday / totalGuru) * 100);
+      
+      const totalMengajar = absensiMengajar.length || 1;
+      const disetujui = absensiMengajar.filter(a => a.status === 'Disetujui').length;
+      const pending = absensiMengajar.filter(a => a.status === 'Pending').length;
+      const ditolak = absensiMengajar.filter(a => a.status === 'Ditolak').length;
+      const percentageMengajar = Math.round((disetujui / totalMengajar) * 100);
+
+      // Data per guru untuk diagram batang
+      const guruStats = users.map(u => {
+        const hadirCount = absensiHadir.filter(a => a.user_id === u.user_id).length;
+        const mengajarCount = absensiMengajar.filter(a => a.user_id === u.user_id).length;
+        const mengajarDisetujui = absensiMengajar.filter(a => a.user_id === u.user_id && a.status === 'Disetujui').length;
+        return {
+          nama: u.nama,
+          hadir: hadirCount,
+          mengajar: mengajarCount,
+          disetujui: mengajarDisetujui
+        };
+      });
+
+      // Sort by total kehadiran
+      guruStats.sort((a, b) => b.hadir - a.hadir);
+      
+      // Get max values for scaling
+      const maxHadir = Math.max(...guruStats.map(g => g.hadir), 1);
+      const maxMengajar = Math.max(...guruStats.map(g => g.mengajar), 1);
+
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">📈 Diagram Statistik Admin</h1>
+          
+          <!-- Ringkasan Statistik -->
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-blue-500">
+              <p class="text-gray-500 text-sm mb-1">Total Guru</p>
+              <p class="text-4xl font-bold text-blue-600">${totalGuru}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-green-500">
+              <p class="text-gray-500 text-sm mb-1">Hadir Hari Ini</p>
+              <p class="text-4xl font-bold text-green-600">${hadirToday}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-purple-500">
+              <p class="text-gray-500 text-sm mb-1">Total Mengajar</p>
+              <p class="text-4xl font-bold text-purple-600">${totalMengajar}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-yellow-500">
+              <p class="text-gray-500 text-sm mb-1">Disetujui</p>
+              <p class="text-4xl font-bold text-yellow-600">${disetujui}</p>
+            </div>
+          </div>
+
+          <!-- Diagram Persentase Utama -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <!-- Diagram Kehadiran Guru di Sekolah -->
+            <div class="bg-white rounded-2xl p-8 shadow-lg">
+              <h3 class="font-bold text-gray-800 mb-6 text-xl flex items-center gap-2">
+                <span class="text-2xl">🏫</span>
+                Persentase Kehadiran Guru di Sekolah
+              </h3>
+              <div class="flex flex-col items-center">
+                <div class="relative w-64 h-64 mb-6">
+                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" stroke="#e5e7eb" stroke-width="12" fill="none"/>
+                    <circle cx="50" cy="50" r="40" stroke="url(#gradientKehadiranSekolah)" stroke-width="12" fill="none"
+                      stroke-dasharray="${percentageHadir * 2.51} 251" stroke-linecap="round"
+                      style="transition: stroke-dasharray 1s ease"/>
+                    <defs>
+                      <linearGradient id="gradientKehadiranSekolah" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#10b981;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#059669;stop-opacity:1" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-5xl font-bold text-gray-800">${percentageHadir}%</span>
+                    <span class="text-sm text-gray-600 mt-1">Kehadiran</span>
+                  </div>
+                </div>
+                <div class="w-full grid grid-cols-2 gap-4">
+                  <div class="bg-green-50 rounded-xl p-4 text-center">
+                    <div class="flex items-center justify-center gap-2 mb-2">
+                      <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Hadir</span>
+                    </div>
+                    <p class="text-3xl font-bold text-green-600">${hadirToday}</p>
+                    <p class="text-xs text-green-700 mt-1">Guru hadir hari ini</p>
+                  </div>
+                  <div class="bg-gray-50 rounded-xl p-4 text-center">
+                    <div class="flex items-center justify-center gap-2 mb-2">
+                      <div class="w-3 h-3 bg-gray-400 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Belum Hadir</span>
+                    </div>
+                    <p class="text-3xl font-bold text-gray-600">${totalGuru - hadirToday}</p>
+                    <p class="text-xs text-gray-700 mt-1">Guru belum hadir</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Diagram Kehadiran Mengajar di Kelas -->
+            <div class="bg-white rounded-2xl p-8 shadow-lg">
+              <h3 class="font-bold text-gray-800 mb-6 text-xl flex items-center gap-2">
+                <span class="text-2xl">📚</span>
+                Persentase Kehadiran Mengajar di Kelas
+              </h3>
+              <div class="flex flex-col items-center">
+                <div class="relative w-64 h-64 mb-6">
+                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" stroke="#e5e7eb" stroke-width="12" fill="none"/>
+                    <circle cx="50" cy="50" r="40" stroke="url(#gradientMengajarKelas)" stroke-width="12" fill="none"
+                      stroke-dasharray="${percentageMengajar * 2.51} 251" stroke-linecap="round"
+                      style="transition: stroke-dasharray 1s ease"/>
+                    <defs>
+                      <linearGradient id="gradientMengajarKelas" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#2563eb;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#1d4ed8;stop-opacity:1" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-5xl font-bold text-gray-800">${percentageMengajar}%</span>
+                    <span class="text-sm text-gray-600 mt-1">Disetujui</span>
+                  </div>
+                </div>
+                <div class="w-full grid grid-cols-3 gap-3">
+                  <div class="bg-green-50 rounded-xl p-3 text-center">
+                    <div class="flex items-center justify-center gap-1 mb-1">
+                      <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Disetujui</span>
+                    </div>
+                    <p class="text-2xl font-bold text-green-600">${disetujui}</p>
+                  </div>
+                  <div class="bg-yellow-50 rounded-xl p-3 text-center">
+                    <div class="flex items-center justify-center gap-1 mb-1">
+                      <div class="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Pending</span>
+                    </div>
+                    <p class="text-2xl font-bold text-yellow-600">${pending}</p>
+                  </div>
+                  <div class="bg-red-50 rounded-xl p-3 text-center">
+                    <div class="flex items-center justify-center gap-1 mb-1">
+                      <div class="w-2 h-2 bg-red-500 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Ditolak</span>
+                    </div>
+                    <p class="text-2xl font-bold text-red-600">${ditolak}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Diagram Batang Per Guru - Kehadiran -->
+          <div class="bg-white rounded-2xl p-6 shadow-lg mb-6">
+            <h3 class="font-bold text-gray-800 mb-6 text-lg flex items-center gap-2">
+              <span class="text-xl">📊</span>
+              Grafik Kehadiran Per Guru di Sekolah
+            </h3>
+            <div class="overflow-x-auto">
+              <div class="min-w-max px-4">
+                <div class="flex items-end gap-4 h-72">
+                  ${guruStats.slice(0, 12).map(g => {
+                    const heightPercent = (g.hadir / maxHadir) * 100 || 5;
+                    return `
+                      <div class="flex-1 min-w-[80px] flex flex-col items-center">
+                        <div class="w-full flex flex-col items-center mb-2">
+                          <span class="text-sm font-bold text-blue-600 mb-1">${g.hadir}</span>
+                          <div class="chart-bar w-full bg-gradient-to-t from-blue-600 to-blue-400 rounded-t-lg shadow-lg" 
+                            style="height: ${heightPercent}%"></div>
+                        </div>
+                        <p class="text-xs text-center text-gray-700 font-medium mt-2 line-clamp-2">${g.nama}</p>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+            <div class="mt-4 text-center text-sm text-gray-600">
+              <span class="inline-block px-3 py-1 bg-blue-100 text-blue-700 rounded-full font-medium">
+                Total: ${absensiHadir.length} kehadiran tercatat
+              </span>
+            </div>
+          </div>
+
+          <!-- Diagram Batang Per Guru - Mengajar -->
+          <div class="bg-white rounded-2xl p-6 shadow-lg">
+            <h3 class="font-bold text-gray-800 mb-6 text-lg flex items-center gap-2">
+              <span class="text-xl">📚</span>
+              Grafik Aktivitas Mengajar Per Guru di Kelas
+            </h3>
+            <div class="overflow-x-auto">
+              <div class="min-w-max px-4">
+                <div class="flex items-end gap-4 h-72">
+                  ${guruStats.slice(0, 12).map(g => {
+                    const heightPercentMengajar = (g.mengajar / maxMengajar) * 100 || 5;
+                    const heightPercentDisetujui = (g.disetujui / maxMengajar) * 100 || 5;
+                    return `
+                      <div class="flex-1 min-w-[80px] flex flex-col items-center">
+                        <div class="w-full flex gap-1 mb-2">
+                          <div class="flex-1 flex flex-col items-center">
+                            <span class="text-xs font-bold text-purple-600 mb-1">${g.mengajar}</span>
+                            <div class="chart-bar w-full bg-gradient-to-t from-purple-500 to-purple-400 rounded-t-lg shadow-lg" 
+                              style="height: ${heightPercentMengajar}%"></div>
+                          </div>
+                          <div class="flex-1 flex flex-col items-center">
+                            <span class="text-xs font-bold text-green-600 mb-1">${g.disetujui}</span>
+                            <div class="chart-bar w-full bg-gradient-to-t from-green-500 to-green-400 rounded-t-lg shadow-lg" 
+                              style="height: ${heightPercentDisetujui}%"></div>
+                          </div>
+                        </div>
+                        <p class="text-xs text-center text-gray-700 font-medium mt-2 line-clamp-2">${g.nama}</p>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+            <div class="mt-4 flex justify-center gap-6 text-sm">
+              <div class="flex items-center gap-2">
+                <div class="w-4 h-4 bg-gradient-to-t from-purple-500 to-purple-400 rounded"></div>
+                <span class="text-gray-700 font-medium">Total Mengajar</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="w-4 h-4 bg-gradient-to-t from-green-500 to-green-400 rounded"></div>
+                <span class="text-gray-700 font-medium">Disetujui</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRiwayatGuru() {
+      const myAbsensiHadir = getAbsensiHadir().filter(a => a.user_id === currentUser.user_id);
+      const myAbsensiMengajar = getAbsensiMengajar().filter(a => a.user_id === currentUser.user_id);
+
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">Riwayat Absensi Saya</h1>
+          
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+              <h3 class="font-bold text-gray-800 mb-4">📋 Riwayat Kehadiran</h3>
+              <div class="space-y-3 max-h-96 overflow-y-auto">
+                ${myAbsensiHadir.slice().reverse().map(a => `
+                  <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+                    <div>
+                      <p class="font-medium">${formatDate(a.tanggal)}</p>
+                    </div>
+                    <div class="text-right">
+                      <p class="text-green-600">${a.jam_masuk} - ${a.jam_keluar || '...'}</p>
+                    </div>
+                  </div>
+                `).join('') || '<p class="text-gray-500 text-center py-4">Belum ada riwayat</p>'}
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+              <h3 class="font-bold text-gray-800 mb-4">📚 Riwayat Mengajar</h3>
+              <div class="space-y-3 max-h-96 overflow-y-auto">
+                ${myAbsensiMengajar.slice().reverse().map(a => `
+                  <div class="p-3 bg-gray-50 rounded-xl">
+                    <div class="flex items-center justify-between mb-2">
+                      <p class="font-medium">${formatDate(a.tanggal)}</p>
+                      <span class="px-2 py-1 text-xs rounded-full ${a.status === 'Pending' ? 'status-pending' : a.status === 'Disetujui' ? 'status-approved' : 'status-rejected'}">
+                        ${a.status}
+                      </span>
+                    </div>
+                    <p class="text-sm text-gray-600">${a.kelas} - ${a.mapel}</p>
+                  </div>
+                `).join('') || '<p class="text-gray-500 text-center py-4">Belum ada riwayat</p>'}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDiagramGuruPage() {
+      const myAbsensiHadir = getAbsensiHadir().filter(a => a.user_id === currentUser.user_id);
+      const myAbsensiMengajar = getAbsensiMengajar().filter(a => a.user_id === currentUser.user_id);
+      const todayAbsensi = myAbsensiHadir.find(a => a.tanggal === getCurrentDate());
+      
+      // Calculate statistics
+      const totalHadir = myAbsensiHadir.length;
+      const totalMengajar = myAbsensiMengajar.length || 1;
+      const disetujui = myAbsensiMengajar.filter(a => a.status === 'Disetujui').length;
+      const pending = myAbsensiMengajar.filter(a => a.status === 'Pending').length;
+      const ditolak = myAbsensiMengajar.filter(a => a.status === 'Ditolak').length;
+      const percentageMengajar = Math.round((disetujui / totalMengajar) * 100);
+
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">📈 Diagram Statistik Saya</h1>
+          
+          <!-- Ringkasan Statistik -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-blue-500">
+              <p class="text-gray-500 text-sm mb-1">Total Kehadiran</p>
+              <p class="text-4xl font-bold text-blue-600">${totalHadir}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-purple-500">
+              <p class="text-gray-500 text-sm mb-1">Total Mengajar</p>
+              <p class="text-4xl font-bold text-purple-600">${myAbsensiMengajar.length}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-green-500">
+              <p class="text-gray-500 text-sm mb-1">Disetujui</p>
+              <p class="text-4xl font-bold text-green-600">${disetujui}</p>
+            </div>
+          </div>
+
+          <!-- Status Hari Ini -->
+          <div class="bg-white rounded-2xl p-6 shadow-lg mb-8">
+            <h3 class="font-bold text-gray-800 mb-4 text-xl flex items-center gap-2">
+              <span class="text-2xl">📅</span>
+              Status Kehadiran Hari Ini
+            </h3>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="p-6 rounded-xl ${todayAbsensi ? 'bg-green-50 border-2 border-green-200' : 'bg-gray-50'}">
+                <p class="text-sm text-gray-600 mb-1">Jam Masuk</p>
+                <p class="text-3xl font-bold ${todayAbsensi?.jam_masuk ? 'text-green-600' : 'text-gray-400'}">
+                  ${todayAbsensi?.jam_masuk || '--:--'}
+                </p>
+                <p class="text-xs text-gray-500 mt-2">${todayAbsensi?.jam_masuk ? '✅ Sudah absen masuk' : '��� Belum absen masuk'}</p>
+              </div>
+              <div class="p-6 rounded-xl ${todayAbsensi?.jam_keluar ? 'bg-green-50 border-2 border-green-200' : 'bg-gray-50'}">
+                <p class="text-sm text-gray-600 mb-1">Jam Pulang</p>
+                <p class="text-3xl font-bold ${todayAbsensi?.jam_keluar ? 'text-green-600' : 'text-gray-400'}">
+                  ${todayAbsensi?.jam_keluar || '--:--'}
+                </p>
+                <p class="text-xs text-gray-500 mt-2">${todayAbsensi?.jam_keluar ? '✅ Sudah absen pulang' : '�� Belum absen pulang'}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Diagram Persentase -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <!-- Kehadiran di Sekolah -->
+            <div class="bg-white rounded-2xl p-8 shadow-lg">
+              <h3 class="font-bold text-gray-800 mb-6 text-xl flex items-center gap-2">
+                <span class="text-2xl">🏫</span>
+                Riwayat Kehadiran di Sekolah
+              </h3>
+              <div class="flex flex-col items-center">
+                <div class="relative w-64 h-64 mb-6">
+                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" stroke="#e5e7eb" stroke-width="12" fill="none"/>
+                    <circle cx="50" cy="50" r="40" stroke="url(#gradientKehadiranGuru)" stroke-width="12" fill="none"
+                      stroke-dasharray="${totalHadir * 2} 251" stroke-linecap="round"
+                      style="transition: stroke-dasharray 1s ease"/>
+                    <defs>
+                      <linearGradient id="gradientKehadiranGuru" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#3b82f6;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#2563eb;stop-opacity:1" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-5xl font-bold text-gray-800">${totalHadir}</span>
+                    <span class="text-sm text-gray-600 mt-1">Total Kehadiran</span>
+                  </div>
+                </div>
+                <div class="w-full bg-blue-50 rounded-xl p-4 text-center">
+                  <p class="text-sm text-blue-700 mb-1">Status Kehadiran Anda</p>
+                  <p class="text-2xl font-bold text-blue-600">${todayAbsensi ? '✅ Hadir Hari Ini' : '❌ Belum Absen'}</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Persentase Mengajar -->
+            <div class="bg-white rounded-2xl p-8 shadow-lg">
+              <h3 class="font-bold text-gray-800 mb-6 text-xl flex items-center gap-2">
+                <span class="text-2xl">📚</span>
+                Persentase Absensi Mengajar
+              </h3>
+              <div class="flex flex-col items-center">
+                <div class="relative w-64 h-64 mb-6">
+                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" stroke="#e5e7eb" stroke-width="12" fill="none"/>
+                    <circle cx="50" cy="50" r="40" stroke="url(#gradientMengajarGuru)" stroke-width="12" fill="none"
+                      stroke-dasharray="${percentageMengajar * 2.51} 251" stroke-linecap="round"
+                      style="transition: stroke-dasharray 1s ease"/>
+                    <defs>
+                      <linearGradient id="gradientMengajarGuru" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#10b981;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#059669;stop-opacity:1" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-5xl font-bold text-gray-800">${percentageMengajar}%</span>
+                    <span class="text-sm text-gray-600 mt-1">Disetujui</span>
+                  </div>
+                </div>
+                <div class="w-full grid grid-cols-3 gap-3">
+                  <div class="bg-green-50 rounded-xl p-3 text-center">
+                    <div class="flex items-center justify-center gap-1 mb-1">
+                      <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Disetujui</span>
+                    </div>
+                    <p class="text-2xl font-bold text-green-600">${disetujui}</p>
+                  </div>
+                  <div class="bg-yellow-50 rounded-xl p-3 text-center">
+                    <div class="flex items-center justify-center gap-1 mb-1">
+                      <div class="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Pending</span>
+                    </div>
+                    <p class="text-2xl font-bold text-yellow-600">${pending}</p>
+                  </div>
+                  <div class="bg-red-50 rounded-xl p-3 text-center">
+                    <div class="flex items-center justify-center gap-1 mb-1">
+                      <div class="w-2 h-2 bg-red-500 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Ditolak</span>
+                    </div>
+                    <p class="text-2xl font-bold text-red-600">${ditolak}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Grafik Kehadiran Bulanan -->
+          <div class="bg-white rounded-2xl p-6 shadow-lg mb-6">
+            <h3 class="font-bold text-gray-800 mb-6 text-lg flex items-center gap-2">
+              <span class="text-xl">📊</span>
+              Grafik Kehadiran Saya (30 Hari Terakhir)
+            </h3>
+            <div class="flex items-end gap-2 h-48 px-4">
+              ${(() => {
+                const last30Days = [];
+                for (let i = 29; i >= 0; i--) {
+                  const date = new Date();
+                  date.setDate(date.getDate() - i);
+                  const dateStr = date.toISOString().split('T')[0];
+                  const hasAttendance = myAbsensiHadir.some(a => a.tanggal === dateStr);
+                  last30Days.push({ date: dateStr, hadir: hasAttendance });
+                }
+                return last30Days.map((day, i) => `
+                  <div class="flex-1 flex flex-col items-center">
+                    <div class="chart-bar w-full ${day.hadir ? 'bg-gradient-to-t from-blue-600 to-blue-400' : 'bg-gray-200'} rounded-t-lg" 
+                      style="height: ${day.hadir ? '100%' : '20%'}"></div>
+                    ${i % 5 === 0 ? `<p class="text-xs mt-2 text-gray-600">${new Date(day.date).getDate()}</p>` : ''}
+                  </div>
+                `).join('');
+              })()}
+            </div>
+            <div class="mt-4 flex justify-center gap-6 text-sm">
+              <div class="flex items-center gap-2">
+                <div class="w-4 h-4 bg-gradient-to-t from-blue-600 to-blue-400 rounded"></div>
+                <span class="text-gray-700 font-medium">Hadir</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="w-4 h-4 bg-gray-200 rounded"></div>
+                <span class="text-gray-700 font-medium">Tidak Hadir</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Riwayat Absensi Mengajar Terbaru -->
+          <div class="bg-white rounded-2xl p-6 shadow-lg">
+            <h3 class="font-bold text-gray-800 mb-4 text-lg flex items-center gap-2">
+              <span class="text-xl">📚</span>
+              Riwayat Absensi Mengajar Terbaru
+            </h3>
+            <div class="space-y-3 max-h-96 overflow-y-auto">
+              ${myAbsensiMengajar.slice().reverse().slice(0, 10).map(a => `
+                <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition">
+                  <div class="flex-1">
+                    <div class="flex items-center gap-2 mb-1">
+                      <p class="font-medium text-gray-800">${formatDate(a.tanggal)}</p>
+                      <span class="px-2 py-1 text-xs rounded-full ${a.status === 'Pending' ? 'status-pending' : a.status === 'Disetujui' ? 'status-approved' : 'status-rejected'}">
+                        ${a.status}
+                      </span>
+                    </div>
+                    <p class="text-sm text-gray-600">${a.kelas} - ${a.mapel}</p>
+                    <p class="text-xs text-gray-500 mt-1">${a.materi}</p>
+                  </div>
+                  <div class="text-right ml-4">
+                    ${a.rpp_file ? '<span class="text-blue-600 text-sm">📄 RPP</span>' : ''}
+                    ${a.dokumentasi_file ? '<span class="text-green-600 text-sm ml-2">📷 Foto</span>' : ''}
+                  </div>
+                </div>
+              `).join('') || '<p class="text-gray-500 text-center py-8">Belum ada riwayat mengajar</p>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRekapBulanan() {
+      const users = getUsers().filter(u => u.role === 'guru');
+      const currentMonth = getCurrentDate().substring(0, 7);
+      const absensiHadir = getAbsensiHadir().filter(a => a.tanggal?.startsWith(currentMonth));
+      const absensiMengajar = getAbsensiMengajar().filter(a => a.tanggal?.startsWith(currentMonth));
+      
+      // Check if viewing detail or list
+      const detailGuruId = localStorage.getItem('detailGuruId');
+      
+      if (detailGuruId) {
+        return renderDetailGuruStatistik(detailGuruId, users, absensiHadir, absensiMengajar);
+      }
+
+      return `
+        <div class="fade-in">
+          <div class="flex items-center justify-between mb-6">
+            <h1 class="text-2xl font-bold text-gray-800">Rekap Statistik Per Guru - ${new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h1>
+          </div>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            ${users.map(u => {
+              const hadir = absensiHadir.filter(a => a.user_id === u.user_id).length;
+              const mengajar = absensiMengajar.filter(a => a.user_id === u.user_id);
+              const disetujui = mengajar.filter(a => a.status === 'Disetujui').length;
+              const pending = mengajar.filter(a => a.status === 'Pending').length;
+              const ditolak = mengajar.filter(a => a.status === 'Ditolak').length;
+              
+              return `
+                <div class="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition cursor-pointer stat-card" 
+                  onclick="viewDetailGuru('${u.user_id}')">
+                  <!-- Header -->
+                  <div class="bg-gradient-to-r from-blue-500 to-blue-600 p-4 text-white">
+                    <h3 class="font-bold text-lg">${u.nama}</h3>
+                    <p class="text-xs text-blue-100">${u.mapel}</p>
+                  </div>
+                  
+                  <!-- Content -->
+                  <div class="p-5">
+                    <div class="grid grid-cols-2 gap-3 mb-4">
+                      <div class="bg-blue-50 rounded-lg p-3 text-center">
+                        <p class="text-2xl font-bold text-blue-600">${hadir}</p>
+                        <p class="text-xs text-blue-700">Hadir</p>
+                      </div>
+                      <div class="bg-purple-50 rounded-lg p-3 text-center">
+                        <p class="text-2xl font-bold text-purple-600">${mengajar.length}</p>
+                        <p class="text-xs text-purple-700">Mengajar</p>
+                      </div>
+                      <div class="bg-green-50 rounded-lg p-3 text-center">
+                        <p class="text-2xl font-bold text-green-600">${disetujui}</p>
+                        <p class="text-xs text-green-700">Disetujui</p>
+                      </div>
+                      <div class="bg-yellow-50 rounded-lg p-3 text-center">
+                        <p class="text-2xl font-bold text-yellow-600">${pending}</p>
+                        <p class="text-xs text-yellow-700">Pending</p>
+                      </div>
+                    </div>
+                    
+                    <!-- Mini Progress Bar -->
+                    <div class="space-y-2">
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs text-gray-600 w-16">Kehadiran:</span>
+                        <div class="flex-1 bg-gray-200 rounded-full h-2">
+                          <div class="bg-blue-500 h-2 rounded-full" style="width: ${hadir * 10}%"></div>
+                        </div>
+                        <span class="text-xs font-semibold text-gray-700">${hadir * 10}%</span>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs text-gray-600 w-16">Mengajar:</span>
+                        <div class="flex-1 bg-gray-200 rounded-full h-2">
+                          <div class="bg-purple-500 h-2 rounded-full" style="width: ${mengajar.length * 5}%"></div>
+                        </div>
+                        <span class="text-xs font-semibold text-gray-700">${mengajar.length}</span>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs text-gray-600 w-16">Disetujui:</span>
+                        <div class="flex-1 bg-gray-200 rounded-full h-2">
+                          <div class="bg-green-500 h-2 rounded-full" style="width: ${disetujui * 5}%"></div>
+                        </div>
+                        <span class="text-xs font-semibold text-gray-700">${disetujui}</span>
+                      </div>
+                    </div>
+                    
+                    <!-- View Detail Button -->
+                    <button class="w-full mt-4 py-2 bg-blue-500 text-white rounded-lg font-medium hover:bg-blue-600 transition text-sm">
+                      📊 Lihat Detail
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('') || '<div class="col-span-3 text-center py-12"><p class="text-gray-500 text-lg">Belum ada data guru</p></div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDetailGuruStatistik(guruId, users, absensiHadir, absensiMengajar) {
+      const guru = users.find(u => u.user_id === guruId);
+      if (!guru) return '<div class="text-center py-12">Guru tidak ditemukan</div>';
+      
+      const guruAbsensiHadir = absensiHadir.filter(a => a.user_id === guruId);
+      const guruAbsensiMengajar = absensiMengajar.filter(a => a.user_id === guruId);
+      const disetujui = guruAbsensiMengajar.filter(a => a.status === 'Disetujui').length;
+      const pending = guruAbsensiMengajar.filter(a => a.status === 'Pending').length;
+      const ditolak = guruAbsensiMengajar.filter(a => a.status === 'Ditolak').length;
+      
+      // Calculate percentages
+      const hadirPercent = guruAbsensiHadir.length > 0 ? Math.round((guruAbsensiHadir.length / 30) * 100) : 0;
+      const mengajarPercent = guruAbsensiMengajar.length > 0 ? Math.round((disetujui / guruAbsensiMengajar.length) * 100) : 0;
+      
+      // Get daily attendance for chart
+      const last30Days = [];
+      for (let i = 29; i >= 0; i--) {
+        const date = new Date();
+        date.setDate(date.getDate() - i);
+        const dateStr = date.toISOString().split('T')[0];
+        const hasAttendance = guruAbsensiHadir.some(a => a.tanggal === dateStr);
+        last30Days.push({ date: dateStr, hadir: hasAttendance ? 1 : 0 });
+      }
+      
+      return `
+        <div class="fade-in">
+          <!-- Header -->
+          <div class="flex items-center justify-between mb-6">
+            <button onclick="clearDetailGuru()" class="text-blue-600 hover:text-blue-800 font-medium flex items-center gap-2">
+              ← Kembali ke Daftar
+            </button>
+            <h1 class="text-2xl font-bold text-gray-800">${guru.nama}</h1>
+            <div class="text-right">
+              <p class="text-sm text-gray-600">NIP: ${guru.nip || '-'}</p>
+              <p class="text-sm text-gray-600">Mapel: ${guru.mapel || '-'}</p>
+            </div>
+          </div>
+
+          <!-- Quick Stats -->
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-blue-500">
+              <p class="text-gray-500 text-sm mb-1">Total Kehadiran</p>
+              <p class="text-4xl font-bold text-blue-600">${guruAbsensiHadir.length}</p>
+              <p class="text-xs text-gray-600 mt-2">Hari</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-purple-500">
+              <p class="text-gray-500 text-sm mb-1">Total Mengajar</p>
+              <p class="text-4xl font-bold text-purple-600">${guruAbsensiMengajar.length}</p>
+              <p class="text-xs text-gray-600 mt-2">Pertemuan</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-green-500">
+              <p class="text-gray-500 text-sm mb-1">Disetujui</p>
+              <p class="text-4xl font-bold text-green-600">${disetujui}</p>
+              <p class="text-xs text-gray-600 mt-2">${guruAbsensiMengajar.length > 0 ? Math.round((disetujui/guruAbsensiMengajar.length)*100) : 0}%</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-yellow-500">
+              <p class="text-gray-500 text-sm mb-1">Pending</p>
+              <p class="text-4xl font-bold text-yellow-600">${pending}</p>
+              <p class="text-xs text-gray-600 mt-2">${guruAbsensiMengajar.length > 0 ? Math.round((pending/guruAbsensiMengajar.length)*100) : 0}%</p>
+            </div>
+          </div>
+
+          <!-- Circular Diagrams -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <!-- Persentase Kehadiran Bulanan -->
+            <div class="bg-white rounded-2xl p-8 shadow-lg">
+              <h3 class="font-bold text-gray-800 mb-6 text-lg flex items-center gap-2">
+                <span class="text-2xl">🏫</span>
+                Persentase Kehadiran Bulanan
+              </h3>
+              <div class="flex flex-col items-center">
+                <div class="relative w-56 h-56 mb-6">
+                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" stroke="#e5e7eb" stroke-width="10" fill="none"/>
+                    <circle cx="50" cy="50" r="40" stroke="url(#gradientHadir)" stroke-width="10" fill="none"
+                      stroke-dasharray="${hadirPercent * 2.51} 251" stroke-linecap="round"
+                      style="transition: stroke-dasharray 1s ease"/>
+                    <defs>
+                      <linearGradient id="gradientHadir" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#10b981;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#059669;stop-opacity:1" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-4xl font-bold text-gray-800">${hadirPercent}%</span>
+                    <span class="text-sm text-gray-600 mt-1">Kehadiran</span>
+                  </div>
+                </div>
+                <div class="w-full space-y-2">
+                  <div class="flex justify-between text-sm">
+                    <span class="text-gray-600">Hadir:</span>
+                    <span class="font-bold text-green-600">${guruAbsensiHadir.length} hari</span>
+                  </div>
+                  <div class="flex justify-between text-sm">
+                    <span class="text-gray-600">Tidak Hadir:</span>
+                    <span class="font-bold text-red-600">${30 - guruAbsensiHadir.length} hari</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Persentase Mengajar Disetujui -->
+            <div class="bg-white rounded-2xl p-8 shadow-lg">
+              <h3 class="font-bold text-gray-800 mb-6 text-lg flex items-center gap-2">
+                <span class="text-2xl">📚</span>
+                Persentase Mengajar Disetujui
+              </h3>
+              <div class="flex flex-col items-center">
+                <div class="relative w-56 h-56 mb-6">
+                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" stroke="#e5e7eb" stroke-width="10" fill="none"/>
+                    <circle cx="50" cy="50" r="40" stroke="url(#gradientMengajar)" stroke-width="10" fill="none"
+                      stroke-dasharray="${mengajarPercent * 2.51} 251" stroke-linecap="round"
+                      style="transition: stroke-dasharray 1s ease"/>
+                    <defs>
+                      <linearGradient id="gradientMengajar" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#2563eb;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#1d4ed8;stop-opacity:1" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-4xl font-bold text-gray-800">${mengajarPercent}%</span>
+                    <span class="text-sm text-gray-600 mt-1">Disetujui</span>
+                  </div>
+                </div>
+                <div class="w-full grid grid-cols-3 gap-2">
+                  <div class="bg-green-50 rounded-lg p-2 text-center">
+                    <p class="text-2xl font-bold text-green-600">${disetujui}</p>
+                    <p class="text-xs text-green-700">Disetujui</p>
+                  </div>
+                  <div class="bg-yellow-50 rounded-lg p-2 text-center">
+                    <p class="text-2xl font-bold text-yellow-600">${pending}</p>
+                    <p class="text-xs text-yellow-700">Pending</p>
+                  </div>
+                  <div class="bg-red-50 rounded-lg p-2 text-center">
+                    <p class="text-2xl font-bold text-red-600">${ditolak}</p>
+                    <p class="text-xs text-red-700">Ditolak</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Grafik Kehadiran 30 Hari -->
+          <div class="bg-white rounded-2xl p-6 shadow-lg mb-6">
+            <h3 class="font-bold text-gray-800 mb-6 text-lg flex items-center gap-2">
+              <span class="text-xl">📊</span>
+              Grafik Kehadiran 30 Hari Terakhir
+            </h3>
+            <div class="flex items-end gap-1 h-48 px-4 overflow-x-auto pb-4">
+              ${last30Days.map((day, i) => `
+                <div class="flex-1 min-w-[12px] flex flex-col items-center group">
+                  <div class="chart-bar w-full ${day.hadir ? 'bg-gradient-to-t from-blue-600 to-blue-400' : 'bg-gray-200'} rounded-t-sm" 
+                    style="height: ${day.hadir ? '100%' : '20%'};">
+                    <div class="opacity-0 group-hover:opacity-100 transition bg-gray-800 text-white text-xs rounded px-2 py-1 whitespace-nowrap -translate-y-8 absolute">
+                      ${new Date(day.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="flex justify-center gap-6 text-sm mt-4">
+              <div class="flex items-center gap-2">
+                <div class="w-4 h-4 bg-gradient-to-t from-blue-600 to-blue-400 rounded"></div>
+                <span class="text-gray-700">Hadir</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="w-4 h-4 bg-gray-200 rounded"></div>
+                <span class="text-gray-700">Tidak Hadir</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Riwayat Absensi Mengajar -->
+          <div class="bg-white rounded-2xl p-6 shadow-lg">
+            <h3 class="font-bold text-gray-800 mb-4 text-lg flex items-center gap-2">
+              <span class="text-xl">📚</span>
+              Riwayat Absensi Mengajar
+            </h3>
+            <div class="space-y-3 max-h-96 overflow-y-auto">
+              ${guruAbsensiMengajar.slice().reverse().map(a => `
+                <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition">
+                  <div class="flex-1">
+                    <div class="flex items-center gap-2 mb-1">
+                      <p class="font-medium text-gray-800">${formatDate(a.tanggal)}</p>
+                      <span class="px-2 py-1 text-xs rounded-full ${a.status === 'Pending' ? 'status-pending' : a.status === 'Disetujui' ? 'status-approved' : 'status-rejected'}">
+                        ${a.status}
+                      </span>
+                    </div>
+                    <p class="text-sm text-gray-600">${a.kelas} - ${a.mapel}</p>
+                    <p class="text-xs text-gray-500 mt-1">${a.materi?.substring(0, 60)}...</p>
+                  </div>
+                  <div class="text-right ml-4">
+                    ${a.rpp_file ? '<span class="text-blue-600 text-sm mr-2">📄 RPP</span>' : ''}
+                    ${a.dokumentasi_file ? '<span class="text-green-600 text-sm">📷 Foto</span>' : ''}
+                  </div>
+                </div>
+              `).join('') || '<p class="text-gray-500 text-center py-8">Belum ada riwayat mengajar</p>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDaftarGuruKepsek() {
+      // Daftar nama guru dari data v13
+      const namaGuruDefault = [
+        { nama: 'Budi Santoso', nip: '199203152020011002', mapel: 'Matematika' },
+        { nama: 'Siti Nurhaliza', nip: '198701202019032001', mapel: 'Bahasa Indonesia' },
+        { nama: 'Ahmad Wijaya', nip: '199105082020011003', mapel: 'IPA' },
+        { nama: 'Dewi Lestari', nip: '198602152018012002', mapel: 'IPS' },
+        { nama: 'Rudi Hermawan', nip: '199304102021011001', mapel: 'PKn' },
+        { nama: 'Linda Kusuma', nip: '198904052019032003', mapel: 'Bahasa Inggris' },
+        { nama: 'Hendra Gunawan', nip: '198805122017031005', mapel: 'PJOK' },
+        { nama: 'Maya Putri', nip: '199607182020012004', mapel: 'Seni Budaya' },
+        { nama: 'Bambang Suryanto', nip: '198703092018011006', mapel: 'Agama Islam' },
+        { nama: 'Ratna Wijayanti', nip: '199001212019032005', mapel: 'Agama Kristen' },
+        { nama: 'Yudi Pratama', nip: '199208142020011007', mapel: 'TIK' },
+        { nama: 'Nur Azizah', nip: '198805162019032006', mapel: 'Keterampilan' }
+      ];
+
+      const users = getUsers().filter(u => u.role === 'guru');
+      const absensiHadir = getAbsensiHadir();
+      const absensiMengajar = getAbsensiMengajar();
+
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">👥 Daftar Nama Guru - ${namaGuruDefault.length} Guru Aktif</h1>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+            ${namaGuruDefault.map((guruData, idx) => {
+              // Find matching user in database or use default
+              const user = users.find(u => u.nip === guruData.nip) || { 
+                user_id: `guru_${idx}`,
+                nama: guruData.nama,
+                nip: guruData.nip,
+                mapel: guruData.mapel,
+                email: guruData.nama.toLowerCase().replace(/\s+/g, '.') + '@sd.belajar.id'
+              };
+              
+              const hadir = absensiHadir.filter(a => a.nama === guruData.nama || a.user_id === user.user_id).length;
+              const mengajar = absensiMengajar.filter(a => a.nama === guruData.nama || a.user_id === user.user_id).length;
+              const disetujui = absensiMengajar.filter(a => (a.nama === guruData.nama || a.user_id === user.user_id) && a.status === 'Disetujui').length;
+              
+              return `
+                <div class="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition">
+                  <!-- Header Card -->
+                  <div class="bg-gradient-to-r from-blue-500 to-blue-600 p-6 text-white">
+                    <div class="flex items-start justify-between mb-4">
+                      <div class="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-2xl overflow-hidden">
+                        <img src="" alt="Profile" style="width: 100%; height: 100%; object-fit: cover; display: none;" id="guru-pic-${user.user_id}">
+                        <span id="guru-initial-${user.user_id}" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;" class="font-bold text-blue-600">${guruData.nama?.charAt(0) || '👤'}</span>
+                      </div>
+                      <div class="text-right">
+                        <div class="px-3 py-1 bg-white/20 rounded-full text-xs font-semibold">No. ${idx + 1}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Content Card -->
+                  <div class="p-6">
+                    <h3 class="font-bold text-lg text-gray-800 mb-4">${guruData.nama}</h3>
+                    
+                    <div class="space-y-3 mb-6">
+                      <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
+                        <span class="text-lg">📧</span>
+                        <div class="flex-1 min-w-0">
+                          <p class="text-xs text-gray-600">Email</p>
+                          <p class="font-medium text-gray-800 truncate">${user.email}</p>
+                        </div>
+                      </div>
+
+                      <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
+                        <span class="text-lg">🆔</span>
+                        <div class="flex-1 min-w-0">
+                          <p class="text-xs text-gray-600">NIP</p>
+                          <p class="font-medium text-gray-800 truncate">${guruData.nip}</p>
+                        </div>
+                      </div>
+
+                      <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
+                        <span class="text-lg">📚</span>
+                        <div class="flex-1 min-w-0">
+                          <p class="text-xs text-gray-600">Mata Pelajaran</p>
+                          <p class="font-medium text-gray-800 truncate">${guruData.mapel}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Statistics -->
+                    <div class="grid grid-cols-3 gap-2 pt-4 border-t">
+                      <div class="text-center p-3 bg-blue-50 rounded-lg">
+                        <p class="text-2xl font-bold text-blue-600">${hadir}</p>
+                        <p class="text-xs text-blue-700">Hadir</p>
+                      </div>
+                      <div class="text-center p-3 bg-purple-50 rounded-lg">
+                        <p class="text-2xl font-bold text-purple-600">${mengajar}</p>
+                        <p class="text-xs text-purple-700">Mengajar</p>
+                      </div>
+                      <div class="text-center p-3 bg-green-50 rounded-lg">
+                        <p class="text-2xl font-bold text-green-600">${disetujui}</p>
+                        <p class="text-xs text-green-700">Disetujui</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('') || '<div class="col-span-3 text-center py-12"><p class="text-gray-500 text-lg">Belum ada guru terdaftar</p></div>'}
+          </div>
+
+          <!-- Ringkasan Statistik -->
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div class="bg-white rounded-2xl shadow-lg p-6 border-l-4 border-blue-500">
+              <p class="text-gray-500 text-sm mb-2">Total Guru</p>
+              <p class="text-4xl font-bold text-blue-600">${namaGuruDefault.length}</p>
+            </div>
+            <div class="bg-white rounded-2xl shadow-lg p-6 border-l-4 border-green-500">
+              <p class="text-gray-500 text-sm mb-2">Total Kehadiran</p>
+              <p class="text-4xl font-bold text-green-600">${absensiHadir.length}</p>
+            </div>
+            <div class="bg-white rounded-2xl shadow-lg p-6 border-l-4 border-purple-500">
+              <p class="text-gray-500 text-sm mb-2">Total Mengajar</p>
+              <p class="text-4xl font-bold text-purple-600">${absensiMengajar.length}</p>
+            </div>
+            <div class="bg-white rounded-2xl shadow-lg p-6 border-l-4 border-yellow-500">
+              <p class="text-gray-500 text-sm mb-2">Disetujui</p>
+              <p class="text-4xl font-bold text-yellow-600">${absensiMengajar.filter(a => a.status === 'Disetujui').length}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRekapBulanan() {
+      const users = getUsers().filter(u => u.role === 'guru');
+      const absensiHadir = getAbsensiHadir();
+      const absensiMengajar = getAbsensiMengajar();
+      
+      // Calculate statistics
+      const totalGuru = users.length || 1;
+      const hadirToday = absensiHadir.filter(a => a.tanggal === getCurrentDate()).length;
+      const percentageHadir = Math.round((hadirToday / totalGuru) * 100);
+      
+      const totalMengajar = absensiMengajar.length || 1;
+      const disetujui = absensiMengajar.filter(a => a.status === 'Disetujui').length;
+      const pending = absensiMengajar.filter(a => a.status === 'Pending').length;
+      const ditolak = absensiMengajar.filter(a => a.status === 'Ditolak').length;
+      const percentageMengajar = Math.round((disetujui / totalMengajar) * 100);
+
+      // Data per guru untuk diagram batang
+      const guruStats = users.map(u => {
+        const hadirCount = absensiHadir.filter(a => a.user_id === u.user_id).length;
+        const mengajarCount = absensiMengajar.filter(a => a.user_id === u.user_id).length;
+        const mengajarDisetujui = absensiMengajar.filter(a => a.user_id === u.user_id && a.status === 'Disetujui').length;
+        return {
+          nama: u.nama,
+          hadir: hadirCount,
+          mengajar: mengajarCount,
+          disetujui: mengajarDisetujui
+        };
+      });
+
+      // Sort by total kehadiran
+      guruStats.sort((a, b) => b.hadir - a.hadir);
+      
+      // Get max values for scaling
+      const maxHadir = Math.max(...guruStats.map(g => g.hadir), 1);
+      const maxMengajar = Math.max(...guruStats.map(g => g.mengajar), 1);
+
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">📈 Diagram Statistik Kehadiran & Mengajar</h1>
+          
+          <!-- Ringkasan Statistik -->
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-blue-500">
+              <p class="text-gray-500 text-sm mb-1">Total Guru</p>
+              <p class="text-4xl font-bold text-blue-600">${totalGuru}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-green-500">
+              <p class="text-gray-500 text-sm mb-1">Hadir Hari Ini</p>
+              <p class="text-4xl font-bold text-green-600">${hadirToday}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-purple-500">
+              <p class="text-gray-500 text-sm mb-1">Total Mengajar</p>
+              <p class="text-4xl font-bold text-purple-600">${totalMengajar}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-lg border-l-4 border-yellow-500">
+              <p class="text-gray-500 text-sm mb-1">Disetujui</p>
+              <p class="text-4xl font-bold text-yellow-600">${disetujui}</p>
+            </div>
+          </div>
+
+          <!-- Diagram Persentase Utama -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <!-- Diagram Kehadiran Guru di Sekolah -->
+            <div class="bg-white rounded-2xl p-8 shadow-lg">
+              <h3 class="font-bold text-gray-800 mb-6 text-xl flex items-center gap-2">
+                <span class="text-2xl">🏫</span>
+                Persentase Kehadiran Guru di Sekolah
+              </h3>
+              <div class="flex flex-col items-center">
+                <div class="relative w-64 h-64 mb-6">
+                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" stroke="#e5e7eb" stroke-width="12" fill="none"/>
+                    <circle cx="50" cy="50" r="40" stroke="url(#gradientKehadiranSekolah)" stroke-width="12" fill="none"
+                      stroke-dasharray="${percentageHadir * 2.51} 251" stroke-linecap="round"
+                      style="transition: stroke-dasharray 1s ease"/>
+                    <defs>
+                      <linearGradient id="gradientKehadiranSekolah" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#10b981;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#059669;stop-opacity:1" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-5xl font-bold text-gray-800">${percentageHadir}%</span>
+                    <span class="text-sm text-gray-600 mt-1">Kehadiran</span>
+                  </div>
+                </div>
+                <div class="w-full grid grid-cols-2 gap-4">
+                  <div class="bg-green-50 rounded-xl p-4 text-center">
+                    <div class="flex items-center justify-center gap-2 mb-2">
+                      <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Hadir</span>
+                    </div>
+                    <p class="text-3xl font-bold text-green-600">${hadirToday}</p>
+                    <p class="text-xs text-green-700 mt-1">Guru hadir hari ini</p>
+                  </div>
+                  <div class="bg-gray-50 rounded-xl p-4 text-center">
+                    <div class="flex items-center justify-center gap-2 mb-2">
+                      <div class="w-3 h-3 bg-gray-400 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Belum Hadir</span>
+                    </div>
+                    <p class="text-3xl font-bold text-gray-600">${totalGuru - hadirToday}</p>
+                    <p class="text-xs text-gray-700 mt-1">Guru belum hadir</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Diagram Kehadiran Mengajar di Kelas -->
+            <div class="bg-white rounded-2xl p-8 shadow-lg">
+              <h3 class="font-bold text-gray-800 mb-6 text-xl flex items-center gap-2">
+                <span class="text-2xl">📚</span>
+                Persentase Kehadiran Mengajar di Kelas
+              </h3>
+              <div class="flex flex-col items-center">
+                <div class="relative w-64 h-64 mb-6">
+                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="40" stroke="#e5e7eb" stroke-width="12" fill="none"/>
+                    <circle cx="50" cy="50" r="40" stroke="url(#gradientMengajarKelas)" stroke-width="12" fill="none"
+                      stroke-dasharray="${percentageMengajar * 2.51} 251" stroke-linecap="round"
+                      style="transition: stroke-dasharray 1s ease"/>
+                    <defs>
+                      <linearGradient id="gradientMengajarKelas" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#2563eb;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#1d4ed8;stop-opacity:1" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-5xl font-bold text-gray-800">${percentageMengajar}%</span>
+                    <span class="text-sm text-gray-600 mt-1">Disetujui</span>
+                  </div>
+                </div>
+                <div class="w-full grid grid-cols-3 gap-3">
+                  <div class="bg-green-50 rounded-xl p-3 text-center">
+                    <div class="flex items-center justify-center gap-1 mb-1">
+                      <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Disetujui</span>
+                    </div>
+                    <p class="text-2xl font-bold text-green-600">${disetujui}</p>
+                  </div>
+                  <div class="bg-yellow-50 rounded-xl p-3 text-center">
+                    <div class="flex items-center justify-center gap-1 mb-1">
+                      <div class="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Pending</span>
+                    </div>
+                    <p class="text-2xl font-bold text-yellow-600">${pending}</p>
+                  </div>
+                  <div class="bg-red-50 rounded-xl p-3 text-center">
+                    <div class="flex items-center justify-center gap-1 mb-1">
+                      <div class="w-2 h-2 bg-red-500 rounded-full"></div>
+                      <span class="text-xs text-gray-600 font-medium">Ditolak</span>
+                    </div>
+                    <p class="text-2xl font-bold text-red-600">${ditolak}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Diagram Batang Per Guru - Kehadiran -->
+          <div class="bg-white rounded-2xl p-6 shadow-lg mb-6">
+            <h3 class="font-bold text-gray-800 mb-6 text-lg flex items-center gap-2">
+              <span class="text-xl">📊</span>
+              Grafik Kehadiran Per Guru di Sekolah
+            </h3>
+            <div class="overflow-x-auto">
+              <div class="min-w-max px-4">
+                <div class="flex items-end gap-4 h-72">
+                  ${guruStats.map(g => {
+                    const heightPercent = (g.hadir / maxHadir) * 100;
+                    return `
+                      <div class="flex-1 min-w-[80px] flex flex-col items-center">
+                        <div class="w-full flex flex-col items-center mb-2">
+                          <span class="text-sm font-bold text-blue-600 mb-1">${g.hadir}</span>
+                          <div class="chart-bar w-full bg-gradient-to-t from-blue-600 to-blue-400 rounded-t-lg shadow-lg" 
+                            style="height: ${heightPercent}%"></div>
+                        </div>
+                        <p class="text-xs text-center text-gray-700 font-medium mt-2 line-clamp-2">${g.nama}</p>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+            <div class="mt-4 text-center text-sm text-gray-600">
+              <span class="inline-block px-3 py-1 bg-blue-100 text-blue-700 rounded-full font-medium">
+                Total: ${absensiHadir.length} kehadiran tercatat
+              </span>
+            </div>
+          </div>
+
+          <!-- Diagram Batang Per Guru - Mengajar -->
+          <div class="bg-white rounded-2xl p-6 shadow-lg">
+            <h3 class="font-bold text-gray-800 mb-6 text-lg flex items-center gap-2">
+              <span class="text-xl">📚</span>
+              Grafik Aktivitas Mengajar Per Guru di Kelas
+            </h3>
+            <div class="overflow-x-auto">
+              <div class="min-w-max px-4">
+                <div class="flex items-end gap-4 h-72">
+                  ${guruStats.map(g => {
+                    const heightPercentMengajar = (g.mengajar / maxMengajar) * 100;
+                    const heightPercentDisetujui = (g.disetujui / maxMengajar) * 100;
+                    return `
+                      <div class="flex-1 min-w-[80px] flex flex-col items-center">
+                        <div class="w-full flex gap-1 mb-2">
+                          <div class="flex-1 flex flex-col items-center">
+                            <span class="text-xs font-bold text-purple-600 mb-1">${g.mengajar}</span>
+                            <div class="chart-bar w-full bg-gradient-to-t from-purple-500 to-purple-400 rounded-t-lg shadow-lg" 
+                              style="height: ${heightPercentMengajar}%"></div>
+                          </div>
+                          <div class="flex-1 flex flex-col items-center">
+                            <span class="text-xs font-bold text-green-600 mb-1">${g.disetujui}</span>
+                            <div class="chart-bar w-full bg-gradient-to-t from-green-500 to-green-400 rounded-t-lg shadow-lg" 
+                              style="height: ${heightPercentDisetujui}%"></div>
+                          </div>
+                        </div>
+                        <p class="text-xs text-center text-gray-700 font-medium mt-2 line-clamp-2">${g.nama}</p>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+            <div class="mt-4 flex justify-center gap-6 text-sm">
+              <div class="flex items-center gap-2">
+                <div class="w-4 h-4 bg-gradient-to-t from-purple-500 to-purple-400 rounded"></div>
+                <span class="text-gray-700 font-medium">Total Mengajar</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="w-4 h-4 bg-gradient-to-t from-green-500 to-green-400 rounded"></div>
+                <span class="text-gray-700 font-medium">Disetujui</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPKGPage() {
+      const users = getUsers().filter(u => u.role === 'guru');
+      const currentMonth = getCurrentDate().substring(0, 7);
+      const absensiHadir = getAbsensiHadir().filter(a => a.tanggal?.startsWith(currentMonth));
+      const absensiMengajar = getAbsensiMengajar().filter(a => a.tanggal?.startsWith(currentMonth));
+
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">Rekap Bulanan - ${new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}</h1>
+          
+          <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full">
+                <thead class="bg-gray-50">
+                  <tr>
+                    <th class="px-6 py-4 text-left font-medium text-gray-700">Nama Guru</th>
+                    <th class="px-6 py-4 text-center font-medium text-gray-700">Total Hadir</th>
+                    <th class="px-6 py-4 text-center font-medium text-gray-700">Total Mengajar</th>
+                    <th class="px-6 py-4 text-center font-medium text-gray-700">Disetujui</th>
+                    <th class="px-6 py-4 text-center font-medium text-gray-700">Pending</th>
+                    <th class="px-6 py-4 text-center font-medium text-gray-700">Ditolak</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${users.map(u => {
+                    const hadir = absensiHadir.filter(a => a.user_id === u.user_id).length;
+                    const mengajar = absensiMengajar.filter(a => a.user_id === u.user_id);
+                    const disetujui = mengajar.filter(a => a.status === 'Disetujui').length;
+                    const pending = mengajar.filter(a => a.status === 'Pending').length;
+                    const ditolak = mengajar.filter(a => a.status === 'Ditolak').length;
+                    return `
+                      <tr class="table-row border-b">
+                        <td class="px-6 py-4 font-medium">${u.nama}</td>
+                        <td class="px-6 py-4 text-center">
+                          <span class="px-3 py-1 bg-blue-100 text-blue-700 rounded-full font-medium">${hadir}</span>
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                          <span class="px-3 py-1 bg-purple-100 text-purple-700 rounded-full font-medium">${mengajar.length}</span>
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                          <span class="px-3 py-1 bg-green-100 text-green-700 rounded-full font-medium">${disetujui}</span>
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                          <span class="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full font-medium">${pending}</span>
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                          <span class="px-3 py-1 bg-red-100 text-red-700 rounded-full font-medium">${ditolak}</span>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') || '<tr><td colspan="6" class="px-6 py-8 text-center text-gray-500">Belum ada data guru</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPKGPage() {
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">📝 PKG - Penilaian Kinerja Guru</h1>
+          
+          <div class="bg-white rounded-2xl shadow-lg p-8">
+            <div class="text-center py-12">
+              <span class="text-6xl mb-4 block">📝</span>
+              <h3 class="text-xl font-bold text-gray-800 mb-2">Modul PKG</h3>
+              <p class="text-gray-600 mb-6">Fitur penilaian kinerja guru berdasarkan kompetensi pedagogik, profesional, sosial, dan kepribadian.</p>
+              <div class="bg-blue-50 rounded-xl p-4 max-w-md mx-auto">
+                <p class="text-sm text-blue-700">
+                  <strong>Untuk implementasi lengkap:</strong><br>
+                  Gunakan backend API dengan endpoint /api/pkg untuk menyimpan data penilaian.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSuratTugasPage() {
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">�� Surat Tugas Otomatis</h1>
+          
+          <div class="bg-white rounded-2xl shadow-lg p-8">
+            <div class="text-center py-12">
+              <span class="text-6xl mb-4 block">�����</span>
+              <h3 class="text-xl font-bold text-gray-800 mb-2">Generator Surat Tugas</h3>
+              <p class="text-gray-600 mb-6">Buat surat tugas otomatis untuk kegiatan guru seperti pelatihan, workshop, dan tugas dinas.</p>
+              <div class="bg-green-50 rounded-xl p-4 max-w-md mx-auto">
+                <p class="text-sm text-green-700">
+                  <strong>Template tersedia:</strong><br>
+                  Surat Tugas Dinas, Surat Tugas Pelatihan, Surat Tugas Workshop
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSKMengajarPage() {
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">📜 SK Mengajar Massal</h1>
+          
+          <div class="bg-white rounded-2xl shadow-lg p-8">
+            <div class="text-center py-12">
+              <span class="text-6xl mb-4 block">📜</span>
+              <h3 class="text-xl font-bold text-gray-800 mb-2">Generator SK Mengajar</h3>
+              <p class="text-gray-600 mb-6">Buat SK mengajar massal untuk semua guru per semester.</p>
+              <div class="bg-purple-50 rounded-xl p-4 max-w-md mx-auto">
+                <p class="text-sm text-purple-700">
+                  <strong>Fitur:</strong><br>
+                  Generate SK untuk Semester Ganjil/Genap, Export ke PDF
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLaporanPage() {
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">📄 Laporan</h1>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition cursor-pointer">
+              <div class="flex items-center gap-4 mb-4">
+                <div class="w-14 h-14 bg-blue-100 rounded-2xl flex items-center justify-center text-2xl">📊</div>
+                <div>
+                  <h3 class="font-bold text-gray-800">Laporan Kehadiran</h3>
+                  <p class="text-sm text-gray-600">Rekap kehadiran guru bulanan</p>
+                </div>
+              </div>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition cursor-pointer">
+              <div class="flex items-center gap-4 mb-4">
+                <div class="w-14 h-14 bg-green-100 rounded-2xl flex items-center justify-center text-2xl">📚</div>
+                <div>
+                  <h3 class="font-bold text-gray-800">Laporan Mengajar</h3>
+                  <p class="text-sm text-gray-600">Rekap aktivitas mengajar guru</p>
+                </div>
+              </div>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition cursor-pointer">
+              <div class="flex items-center gap-4 mb-4">
+                <div class="w-14 h-14 bg-purple-100 rounded-2xl flex items-center justify-center text-2xl">📝</div>
+                <div>
+                  <h3 class="font-bold text-gray-800">Laporan PKG</h3>
+                  <p class="text-sm text-gray-600">Hasil penilaian kinerja guru</p>
+                </div>
+              </div>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-lg p-6 hover:shadow-xl transition cursor-pointer">
+              <div class="flex items-center gap-4 mb-4">
+                <div class="w-14 h-14 bg-yellow-100 rounded-2xl flex items-center justify-center text-2xl">📈</div>
+                <div>
+                  <h3 class="font-bold text-gray-800">Statistik Tahunan</h3>
+                  <p class="text-sm text-gray-600">Ringkasan kinerja per tahun</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDokumentasiAPI() {
+      return `
+        <div class="fade-in">
+          <h1 class="text-2xl font-bold text-gray-800 mb-6">📖 Dokumentasi Backend & Database</h1>
+          
+          <div class="space-y-6">
+            <!-- Database Schema -->
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+              <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <span class="text-xl">��️</span> Struktur Database MySQL
+              </h3>
+              <div class="bg-gray-900 rounded-xl p-4 overflow-x-auto">
+                <pre class="text-green-400 text-sm font-mono whitespace-pre">
+-- database.sql
+
+CREATE DATABASE IF NOT EXISTS simpeguru_db;
+USE simpeguru_db;
+
+-- Tabel Users
+CREATE TABLE users (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  user_id VARCHAR(50) UNIQUE NOT NULL,
+  nama VARCHAR(100) NOT NULL,
+  email VARCHAR(100) UNIQUE NOT NULL,
+  password VARCHAR(255) NOT NULL,
+  role ENUM('admin', 'guru', 'kepsek') DEFAULT 'guru',
+  nip VARCHAR(30),
+  mapel VARCHAR(100),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Absensi Hadir (GPS)
+CREATE TABLE absensi_hadir (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  user_id VARCHAR(50) NOT NULL,
+  tanggal DATE NOT NULL,
+  jam_masuk TIME,
+  jam_keluar TIME,
+  lat_masuk DECIMAL(10, 8),
+  lng_masuk DECIMAL(11, 8),
+  lat_keluar DECIMAL(10, 8),
+  lng_keluar DECIMAL(11, 8),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(user_id)
+);
+
+-- Tabel Jadwal Mengajar
+CREATE TABLE jadwal_mengajar (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  user_id VARCHAR(50) NOT NULL,
+  hari ENUM('Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'),
+  kelas VARCHAR(10),
+  mapel VARCHAR(100),
+  jam_mulai TIME,
+  jam_selesai TIME,
+  FOREIGN KEY (user_id) REFERENCES users(user_id)
+);
+
+-- Tabel Absensi Mengajar + Bukti
+CREATE TABLE absensi_mengajar (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  user_id VARCHAR(50) NOT NULL,
+  tanggal DATE NOT NULL,
+  kelas VARCHAR(10),
+  mapel VARCHAR(100),
+  materi TEXT,
+  rpp_file VARCHAR(255),
+  dokumentasi_file VARCHAR(255),
+  status ENUM('Pending','Disetujui','Ditolak') DEFAULT 'Pending',
+  verified_by VARCHAR(100),
+  verified_at TIMESTAMP NULL,
+  catatan TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(user_id)
+);
+
+-- Tabel PKG Penilaian
+CREATE TABLE pkg_penilaian (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  user_id VARCHAR(50) NOT NULL,
+  tahun_ajaran VARCHAR(20),
+  semester ENUM('Ganjil','Genap'),
+  nilai_pedagogik DECIMAL(5,2),
+  nilai_profesional DECIMAL(5,2),
+  nilai_sosial DECIMAL(5,2),
+  nilai_kepribadian DECIMAL(5,2),
+  nilai_total DECIMAL(5,2),
+  predikat VARCHAR(20),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(user_id)
+);
+
+-- Tabel Surat Tugas
+CREATE TABLE surat_tugas (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  nomor_surat VARCHAR(50) UNIQUE,
+  user_id VARCHAR(50) NOT NULL,
+  jenis_tugas VARCHAR(100),
+  tujuan TEXT,
+  tanggal_mulai DATE,
+  tanggal_selesai DATE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(user_id)
+);
+
+-- Tabel SK Mengajar
+CREATE TABLE sk_mengajar (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  nomor_sk VARCHAR(50) UNIQUE,
+  tahun_ajaran VARCHAR(20),
+  semester ENUM('Ganjil','Genap'),
+  tanggal_terbit DATE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel Log Backup
+CREATE TABLE log_backup (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  nama_file VARCHAR(255),
+  ukuran_file INT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Insert Admin Default
+INSERT INTO users (user_id, nama, email, password, role, nip)
+VALUES ('admin001', 'Administrator', 'admin@sd.belajar.id', 
+        '$2b$10$hashedpassword', 'admin', '199001012020011001');
+                </pre>
+              </div>
+            </div>
+
+            <!-- Backend API Structure -->
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+              <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <span class="text-xl">🔌</span> API Endpoints (Express.js)
+              </h3>
+              <div class="bg-gray-900 rounded-xl p-4 overflow-x-auto">
+                <pre class="text-blue-400 text-sm font-mono whitespace-pre">
+// backend/routes/api.js
+
+// AUTH
+POST   /api/auth/login          - Login user
+POST   /api/auth/logout         - Logout user
+GET    /api/auth/me             - Get current user
+
+// USERS
+GET    /api/users               - Get all users
+POST   /api/users               - Create user
+PUT    /api/users/:id           - Update user
+DELETE /api/users/:id           - Delete user
+
+// ABSENSI HADIR
+GET    /api/absensi-hadir       - Get all attendance
+POST   /api/absensi-hadir/checkin   - Check-in with GPS
+PUT    /api/absensi-hadir/checkout  - Check-out with GPS
+
+// ABSENSI MENGAJAR
+GET    /api/absensi-mengajar    - Get all teaching records
+POST   /api/absensi-mengajar    - Submit teaching + upload files
+PUT    /api/absensi-mengajar/:id/verify - Verify/reject
+
+// PKG
+GET    /api/pkg                 - Get PKG records
+POST   /api/pkg                 - Create PKG assessment
+PUT    /api/pkg/:id             - Update PKG
+
+// SURAT & SK
+POST   /api/surat-tugas         - Generate surat tugas
+POST   /api/sk-mengajar         - Generate SK mengajar massal
+                </pre>
+              </div>
+            </div>
+
+            <!-- Folder Structure -->
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+              <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <span class="text-xl">📁</span> Struktur Folder Project
+              </h3>
+              <div class="bg-gray-900 rounded-xl p-4 overflow-x-auto">
+                <pre class="text-yellow-400 text-sm font-mono whitespace-pre">
+simpeguru/
+├── backend/
+│   ├── config/
+│   │   └── database.js
+│   ├── controllers/
+│   │   ��── authController.js
+│   ��   ├── userController.js
+���   │   ├── absensiController.js
+│   │   └── pkgController.js
+│   ├── middleware/
+│   │   ├── auth.js
+│   │   └── upload.js (Multer config)
+│   ├── models/
+���   │   ├── User.js
+│   │   ├── AbsensiHadir.js
+│   │   └── AbsensiMengajar.js
+│   ├── routes/
+│   │   └── api.js
+��   ├─�� uploads/
+│   │   ├── rpp/
+│   ��   └── dokumentasi/
+│   ├── .env
+│   ├── package.json
+│   └── server.js
+│
+├── frontend/
+│   ����─ src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── App.jsx
+│   ├── package.json
+│   └── vite.config.js
+│
+├── database.sql
+└── README-deploy.md
+                </pre>
+              </div>
+            </div>
+
+            <!-- Deploy Instructions -->
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+              <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <span class="text-xl">��</span> Panduan Deploy
+              </h3>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-blue-50 rounded-xl p-4">
+                  <h4 class="font-bold text-blue-800 mb-2">Frontend → Vercel</h4>
+                  <ol class="text-sm text-blue-700 space-y-1 list-decimal list-inside">
+                    <li>Push ke GitHub</li>
+                    <li>Connect repo di Vercel</li>
+                    <li>Set Build: npm run build</li>
+                    <li>Set Output: dist</li>
+                    <li>Deploy!</li>
+                  </ol>
+                </div>
+                <div class="bg-green-50 rounded-xl p-4">
+                  <h4 class="font-bold text-green-800 mb-2">Backend → Render</h4>
+                  <ol class="text-sm text-green-700 space-y-1 list-decimal list-inside">
+                    <li>Push ke GitHub</li>
+                    <li>New Web Service di Render</li>
+                    <li>Connect repo</li>
+                    <li>Set Environment Variables</li>
+                    <li>Deploy!</li>
+                  </ol>
+                </div>
+                <div class="bg-purple-50 rounded-xl p-4">
+                  <h4 class="font-bold text-purple-800 mb-2">Database → Railway</h4>
+                  <ol class="text-sm text-purple-700 space-y-1 list-decimal list-inside">
+                    <li>New Project di Railway</li>
+                    <li>Add MySQL service</li>
+                    <li>Get connection string</li>
+                    <li>Import database.sql</li>
+                    <li>Connect!</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+
+            <!-- Environment Variables -->
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+              <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <span class="text-xl">🔐</span> Environment Variables (.env)
+              </h3>
+              <div class="bg-gray-900 rounded-xl p-4 overflow-x-auto">
+                <pre class="text-pink-400 text-sm font-mono whitespace-pre">
+# Backend .env
+
+# Server
+PORT=5000
+NODE_ENV=production
+
+# Database (Railway MySQL)
+DB_HOST=your-railway-host.railway.app
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=your-password
+DB_NAME=simpeguru_db
+
+# JWT
+JWT_SECRET=your-super-secret-key-here
+JWT_EXPIRES_IN=7d
+
+# Cloudinary (untuk upload file)
+CLOUDINARY_CLOUD_NAME=your-cloud-name
+CLOUDINARY_API_KEY=your-api-key
+CLOUDINARY_API_SECRET=your-api-secret
+
+# Frontend URL (CORS)
+FRONTEND_URL=https://your-app.vercel.app
+                </pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== EVENT LISTENERS ====================
+    function attachEventListeners() {
+      // Landing page buttons
+      const navLoginBtn = document.getElementById('nav-login-btn');
+      const heroLoginBtn = document.getElementById('hero-login-btn');
+      const heroDemoBtn = document.getElementById('hero-demo-btn');
+      const ctaLoginBtn = document.getElementById('cta-login-btn');
+      
+      if (navLoginBtn) navLoginBtn.addEventListener('click', () => {
+        currentPage = 'login';
+        renderApp();
+      });
+      if (heroLoginBtn) heroLoginBtn.addEventListener('click', () => {
+        currentPage = 'login';
+        renderApp();
+      });
+      if (heroDemoBtn) heroDemoBtn.addEventListener('click', () => {
+        currentPage = 'login';
+        renderApp();
+      });
+      if (ctaLoginBtn) ctaLoginBtn.addEventListener('click', () => {
+        currentPage = 'login';
+        renderApp();
+      });
+
+      // Login form
+      const loginForm = document.getElementById('login-form');
+      if (loginForm) {
+        loginForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const email = document.getElementById('login-email').value;
+          const password = document.getElementById('login-password').value;
+          handleLogin(email, password);
+        });
+      }
+
+      // Logout button
+      const logoutBtn = document.getElementById('logout-btn');
+      if (logoutBtn) {
+        logoutBtn.addEventListener('click', handleLogout);
+      }
+
+      // Sidebar navigation
+      document.querySelectorAll('.sidebar-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentSubPage = btn.dataset.page;
+          renderApp();
+        });
+      });
+
+      // Add user button
+      const addUserBtn = document.getElementById('add-user-btn');
+      if (addUserBtn) {
+        addUserBtn.addEventListener('click', () => {
+          document.getElementById('user-modal').classList.remove('hidden');
+        });
+      }
+
+      // Close user modal
+      const closeUserModal = document.getElementById('close-user-modal');
+      if (closeUserModal) {
+        closeUserModal.addEventListener('click', () => {
+          document.getElementById('user-modal').classList.add('hidden');
+        });
+      }
+
+      // User form submit
+      const userForm = document.getElementById('user-form');
+      if (userForm) {
+        userForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const userData = {
+            nama: document.getElementById('user-nama').value,
+            email: document.getElementById('user-email').value,
+            password: document.getElementById('user-password').value,
+            role: document.getElementById('user-role').value,
+            nip: document.getElementById('user-nip').value,
+            mapel: document.getElementById('user-mapel').value
+          };
+          await createUser(userData);
+          document.getElementById('user-modal').classList.add('hidden');
+          userForm.reset();
+        });
+      }
+
+      // Delete user buttons
+      document.querySelectorAll('.delete-user-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          const user = allData.find(d => d.__backendId === id);
+          if (user) {
+            await deleteRecord(user);
+          }
+        });
+      });
+
+      // Check-in button
+      const checkInBtn = document.getElementById('btn-check-in');
+      if (checkInBtn && !checkInBtn.disabled) {
+        checkInBtn.addEventListener('click', () => {
+          if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+              (pos) => createAbsensiHadir('masuk', pos.coords.latitude, pos.coords.longitude),
+              () => createAbsensiHadir('masuk', -1.6, 103.6) // Default if GPS fails
+            );
+          } else {
+            createAbsensiHadir('masuk', -1.6, 103.6);
+          }
+        });
+      }
+
+      // Check-out button
+      const checkOutBtn = document.getElementById('btn-check-out');
+      if (checkOutBtn && !checkOutBtn.disabled) {
+        checkOutBtn.addEventListener('click', () => {
+          if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+              (pos) => createAbsensiHadir('keluar', pos.coords.latitude, pos.coords.longitude),
+              () => createAbsensiHadir('keluar', -1.6, 103.6)
+            );
+          } else {
+            createAbsensiHadir('keluar', -1.6, 103.6);
+          }
+        });
+      }
+
+      // Absensi mengajar form
+      const amForm = document.getElementById('absensi-mengajar-form');
+      if (amForm) {
+        amForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          
+          const rppFile = document.getElementById('am-rpp').files[0];
+          const dokFile = document.getElementById('am-dokumentasi').files[0];
+          
+          // Get GPS location
+          if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+              async (position) => {
+                const data = {
+                  kelas: document.getElementById('am-kelas').value,
+                  mapel: document.getElementById('am-mapel').value,
+                  materi: document.getElementById('am-materi').value,
+                  rpp_file: rppFile ? rppFile.name : '',
+                  dokumentasi_file: dokFile ? dokFile.name : '',
+                  lat_masuk: position.coords.latitude,
+                  lng_masuk: position.coords.longitude
+                };
+                
+                await createAbsensiMengajar(data);
+                amForm.reset();
+              },
+              async (error) => {
+                // If GPS fails, use default location
+                const data = {
+                  kelas: document.getElementById('am-kelas').value,
+                  mapel: document.getElementById('am-mapel').value,
+                  materi: document.getElementById('am-materi').value,
+                  rpp_file: rppFile ? rppFile.name : '',
+                  dokumentasi_file: dokFile ? dokFile.name : '',
+                  lat_masuk: -1.6,
+                  lng_masuk: 103.6
+                };
+                
+                await createAbsensiMengajar(data);
+                amForm.reset();
+              }
+            );
+          } else {
+            // Browser doesn't support geolocation
+            const data = {
+              kelas: document.getElementById('am-kelas').value,
+              mapel: document.getElementById('am-mapel').value,
+              materi: document.getElementById('am-materi').value,
+              rpp_file: rppFile ? rppFile.name : '',
+              dokumentasi_file: dokFile ? dokFile.name : '',
+              lat_masuk: -1.6,
+              lng_masuk: 103.6
+            };
+            
+            await createAbsensiMengajar(data);
+            amForm.reset();
+          }
+        });
+      }
+
+      // Approve buttons
+      document.querySelectorAll('.approve-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          const absensi = allData.find(d => d.__backendId === id);
+          if (absensi) {
+            await verifyAbsensiMengajar(absensi, 'Disetujui');
+          }
+        });
+      });
+
+      // Reject buttons
+      document.querySelectorAll('.reject-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          const absensi = allData.find(d => d.__backendId === id);
+          if (absensi) {
+            await verifyAbsensiMengajar(absensi, 'Ditolak');
+          }
+        });
+      });
+
+      // Update time display
+      const timeEl = document.getElementById('current-time');
+      if (timeEl) {
+        setInterval(() => {
+          timeEl.textContent = getCurrentTime();
+        }, 1000);
+      }
+
+      // Profile picture upload
+      const profilePicUpload = document.getElementById('profile-file-input-guru');
+      const profilePicElement = document.getElementById('profile-pic-guru');
+      if (profilePicElement && profilePicUpload) {
+        profilePicElement.addEventListener('click', () => {
+          profilePicUpload.click();
+        });
+        
+        profilePicUpload.addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+              const imgElement = document.getElementById('profile-pic-img-guru');
+              const initialElement = document.getElementById('profile-pic-initial-guru');
+              if (imgElement && initialElement) {
+                imgElement.src = event.target.result;
+                imgElement.style.display = 'block';
+                initialElement.style.display = 'none';
+                // Store in localStorage
+                localStorage.setItem(`profile_pic_${currentUser.user_id}`, event.target.result);
+                showToast('Foto profil berhasil diubah!');
+              }
+            };
+            reader.readAsDataURL(file);
+          }
+        });
+
+        // Load saved profile picture
+        const savedPic = localStorage.getItem(`profile_pic_${currentUser.user_id}`);
+        if (savedPic) {
+          const imgElement = document.getElementById('profile-pic-img-guru');
+          const initialElement = document.getElementById('profile-pic-initial-guru');
+          if (imgElement && initialElement) {
+            imgElement.src = savedPic;
+            imgElement.style.display = 'block';
+            initialElement.style.display = 'none';
+          }
+        }
+      }
+    }
+
+    // ==================== ELEMENT SDK ====================
+    async function initApp() {
+      // Initialize Element SDK
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange: async (newConfig) => {
+            config = { ...defaultConfig, ...newConfig };
+            const appTitle = document.getElementById('app-title');
+            const schoolName = document.getElementById('school-name');
+            if (appTitle) appTitle.textContent = config.app_title;
+            if (schoolName) schoolName.textContent = config.school_name;
+          },
+          mapToCapabilities: (cfg) => ({
+            recolorables: [],
+            borderables: [],
+            fontEditable: undefined,
+            fontSizeable: undefined
+          }),
+          mapToEditPanelValues: (cfg) => new Map([
+            ['app_title', cfg.app_title || defaultConfig.app_title],
+            ['school_name', cfg.school_name || defaultConfig.school_name]
+          ])
+        });
+      }
+
+      // Initialize Data SDK
+      if (window.dataSdk) {
+        const result = await window.dataSdk.init(dataHandler);
+        if (!result.isOk) {
+          console.error('Failed to initialize Data SDK');
+        }
+      }
+
+      renderApp();
+    }
+
+    // ==================== HELPER FUNCTIONS ====================
+    function viewDetailGuru(guruId) {
+      localStorage.setItem('detailGuruId', guruId);
+      renderApp();
+    }
+
+    function clearDetailGuru() {
+      localStorage.removeItem('detailGuruId');
+      renderApp();
+    }
+
+    // Start the application
+    initApp();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c9406b1016efde0',t:'MTc3MDMxMTQ3OC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
